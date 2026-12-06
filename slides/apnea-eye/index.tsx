@@ -1718,18 +1718,18 @@ const WhyCare: Page = () => (
     src="As summarised in the paper's introduction (Parish, 2009)"
   >
     <div>
-      <p style={{ fontSize: 40, color: C.soft, margin: '0 0 30px' }}>Sleep apnea is linked to disease of</p>
+      <p style={{ fontSize: 40, color: C.soft, margin: '0 0 30px' }}>Sleep apnea is linked to disease of the</p>
       <Steps>
         <Step>
-          <Term word="the heart" color="var(--osd-accent)">
+          <Term word="heart" color="var(--osd-accent)">
             cardiovascular consequences
           </Term>
         </Step>
         <Step>
-          <Term word="the metabolism">metabolic consequences</Term>
+          <Term word="metabolism">metabolic consequences</Term>
         </Step>
         <Step>
-          <Term word="the mind">cognitive consequences</Term>
+          <Term word="mind">cognitive consequences</Term>
         </Step>
       </Steps>
       <div style={{ borderTop: `1px solid ${C.rule}` }} />
