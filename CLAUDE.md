@@ -34,10 +34,12 @@ pnpm sync:skills
 
 ## This project: the ApneaEye talk
 
-- One deck, `slides/apnea-eye/index.tsx`: an invited talk of 40 to 45 minutes for a general audience, 56 pages. Second version, 6 Dec 2026.
-- Nipun found the first version "kiddish": cartoon people, made-up sine waves, coloured cards. This version uses real material only. Do not draw stand-ins for things we have real pictures or data for.
-- Sources of pictures: the paper's own figures (Overleaf `IMWUT_Nov_26_ApneaEye`, arXiv:2611.39743, copy in `paper/`); the vector system figure in `~/git/apnea/figures/apneaeye_architecture_v6.pdf`, cropped per panel; and real thermal frames, pixel maps, signals and a clip made by `scripts/make_figs.py` from the study clips in `~/git/apnea-OD/scratch` (patient thermal data that is not in the paper: Nipun should confirm it may be shown before a public talk).
+- One deck, `slides/apnea-eye/index.tsx`: an invited talk of 40 to 45 minutes for a general audience. Third version, 6 Dec 2026: 45 main pages, then backup pages with the method details and full tables.
+- History of feedback from Nipun: the first version was "kiddish" (cartoon people, made-up sine waves, coloured cards); the second was "average" (too many lists and tables, read like a report). He pointed to the team's Google Slides deck `Apnea_Intro` as the model: big real visuals, moving clips, very few words.
+- So: real material only, one idea per page, and a moving clip wherever the point is about breathing. Dark full-screen pages carry the clips; light pages carry numbers and paper figures. Detail goes to the backup section, not the main line.
+- Sources of pictures: the paper's own figures (Overleaf `IMWUT_Nov_26_ApneaEye`, arXiv:2611.39743, copy in `paper/`); the vector system figure in `~/git/apnea/figures/apneaeye_architecture_v6.pdf`; real frames, signals and `g-*.gif` clips made by `scripts/make_figs.py` and `scripts/make_gifs.py` from the study clips in `~/git/apnea-OD/scratch`; and `t-*.mp4` clips and `hardware.jpg` taken from the `Apnea_Intro` deck (volunteer recordings at IIT Gandhinagar and one AIIMS patient clip). Third-party pictures in that deck (the airway illustration, stock photos) are not used.
 - Every number is from the paper; the `D` const holds table values and each slide names its table or figure. Numbers from our own processing of one clip live in `assets/real.json` and are labelled as such on the slide.
-- Style: slow, one idea per page, plain literal titles that fit on one line, hairline tables and thin bars, no em or en dashes. Text is written to be spoken (first person, "we"); run the humanizer skill over new text.
+- Style: plain literal titles that fit on one line, written to be spoken (first person, "we"), no em or en dashes, hairline tables and thin bars. Run the humanizer skill over new text.
 - Colours have fixed meanings: blue airflow at the nose, orange chest effort, crimson blood oxygen, teal ApneaEye (camera), slate wired PSG sensors.
 - Check: `npm run dev -- --port 5199`, then `PUPPETEER_FROM=$HOME/git/dl-teaching/ node scripts/shots.mjs shots/x` screenshots every page and reports overflow.
+- Deploy: GitHub Pages builds from `master` (the Pages environment only allows that branch). Push with `git push origin main main:master`.
