@@ -28,12 +28,10 @@ import ahiAgreement from './assets/ahi-agreement.png';
 import tstFig from './assets/tst.png';
 import envTemp from './assets/env-temp.png';
 import realFrame from './assets/real-frame.png';
-import realNose from './assets/real-nose.png';
-import realRms from './assets/real-rms.png';
+import volFrame from './assets/vol-frame.png';
+import volNose from './assets/vol-nose.png';
 import gNight from './assets/g-night.gif';
-import gNose from './assets/g-nose.gif';
 import gChest from './assets/g-chest.gif';
-import gBoth from './assets/g-both.gif';
 import gBand from './assets/g-breathband.gif';
 import gNights from './assets/g-nights.gif';
 import gTurn from './assets/g-turn.gif';
@@ -296,7 +294,7 @@ const Point = ({ n, title, children, color = C.ink, nw = 300, pad = 26 }: { n: R
 
 const F = real.frame; // 256 x 192
 // The real frame with boxes drawn in its own pixel coordinates.
-const RealFrame = ({ w, nose, chest, arrows, src = realFrame }: { w: number; nose?: boolean; chest?: boolean; arrows?: boolean; src?: string }) => {
+const RealFrame = ({ w, chest, arrows, src = realFrame }: { w: number; chest?: boolean; arrows?: boolean; src?: string }) => {
   const h = (w * F[1]) / F[0];
   const amax = Math.max(...real.arrows.map((a) => Math.hypot(a[2], a[3])));
   return (
@@ -304,7 +302,6 @@ const RealFrame = ({ w, nose, chest, arrows, src = realFrame }: { w: number; nos
       <img src={src} alt="" style={{ width: w, height: h, display: 'block', imageRendering: 'pixelated' }} />
       <svg width={w} height={h} viewBox={`0 0 ${F[0]} ${F[1]}`} style={{ position: 'absolute', left: 0, top: 0 }}>
         {chest && <rect x={real.chest[0]} y={real.chest[1]} width={real.chest[2]} height={real.chest[3]} fill="none" stroke="#ffb38a" strokeWidth={0.9} />}
-        {nose && <rect x={real.box[0]} y={real.box[1]} width={real.box[2]} height={real.box[3]} fill="none" stroke="#9cc4ff" strokeWidth={0.9} />}
         {arrows &&
           real.arrows.map((a) => {
             const k = 7 / amax;
@@ -312,65 +309,6 @@ const RealFrame = ({ w, nose, chest, arrows, src = realFrame }: { w: number; nos
           })}
       </svg>
     </div>
-  );
-};
-
-// The real pixels around the nose (36 x 27 of them), with the 9 x 6 box and, optionally, the six chosen pixels.
-const NoseCrop = ({ w, src = realNose, box = true, top6, grid }: { w: number; src?: string; box?: boolean; top6?: boolean; grid?: boolean }) => {
-  const [cx, cy, cw, ch] = real.crop;
-  const h = (w * ch) / cw;
-  const lines: ReactNode[] = [];
-  if (grid) {
-    for (let i = 0; i <= cw; i++) lines.push(<line key={`v${i}`} x1={cx + i} x2={cx + i} y1={cy} y2={cy + ch} stroke="#ffffff" strokeWidth={0.03} opacity={0.3} />);
-    for (let j = 0; j <= ch; j++) lines.push(<line key={`h${j}`} x1={cx} x2={cx + cw} y1={cy + j} y2={cy + j} stroke="#ffffff" strokeWidth={0.03} opacity={0.3} />);
-  }
-  return (
-    <div style={{ position: 'relative', width: w, height: h, borderRadius: 'var(--osd-radius)', overflow: 'hidden' }}>
-      <img src={src} alt="" style={{ width: w, height: h, display: 'block', imageRendering: 'pixelated' }} />
-      <svg width={w} height={h} viewBox={`${cx} ${cy} ${cw} ${ch}`} style={{ position: 'absolute', left: 0, top: 0 }}>
-        {lines}
-        {box && <rect x={real.box[0]} y={real.box[1]} width={real.box[2]} height={real.box[3]} fill="none" stroke="#9cc4ff" strokeWidth={0.18} />}
-        {top6 && real.top6.map((p) => <rect key={`${p[0]},${p[1]}`} className="ae-pulse" x={p[0] + 0.08} y={p[1] + 0.08} width={0.84} height={0.84} fill="none" stroke="#ffffff" strokeWidth={0.16} />)}
-      </svg>
-    </div>
-  );
-};
-
-type Series = { y: number[]; color: string; label: string; width?: number };
-// A plot of real signals: 60 seconds sampled five times a second, with a time axis.
-const Plot = ({ w, h, series, range = 1.25, T = 60 }: { w: number; h: number; series: Series[]; range?: number; T?: number }) => {
-  const padL = 16;
-  const padB = 46;
-  const ph = h - padB - 10;
-  const pw = w - padL - 30;
-  const px = (i: number, n: number) => padL + (pw * i) / (n - 1);
-  const py = (v: number) => 10 + ph / 2 - (v / range) * (ph / 2);
-  const ticks = [0, 10, 20, 30, 40, 50, 60];
-  return (
-    <svg width={w} height={h} style={{ display: 'block', fontFamily: 'inherit' }}>
-      <line x1={padL} x2={padL + pw} y1={py(0)} y2={py(0)} stroke={C.rule} strokeWidth={1.5} />
-      {series.map((s) => (
-        <path
-          key={s.label}
-          className="ae-draw"
-          pathLength={1}
-          d={s.y.map((v, i) => `${i ? 'L' : 'M'}${px(i, s.y.length).toFixed(1)} ${py(v).toFixed(1)}`).join('')}
-          fill="none"
-          stroke={s.color}
-          strokeWidth={s.width ?? 3}
-          strokeLinejoin="round"
-        />
-      ))}
-      <line x1={padL} x2={padL + pw} y1={h - padB} y2={h - padB} stroke={C.muted} strokeWidth={1.5} />
-      {ticks.map((t) => (
-        <g key={t}>
-          <line x1={padL + (pw * t) / T} x2={padL + (pw * t) / T} y1={h - padB} y2={h - padB + 8} stroke={C.muted} strokeWidth={1.5} />
-          <text x={padL + (pw * t) / T} y={h - 10} textAnchor="middle" fontSize={22} fill={C.muted} style={num}>
-            {t === 60 ? '60 s' : t}
-          </text>
-        </g>
-      ))}
-    </svg>
   );
 };
 
@@ -511,7 +449,10 @@ const SigRow = ({ color, name, sensor, what }: { color: string; name: string; se
 );
 
 const ThreeSignals: Page = () => (
-  <Frame part={1} title="Of all those wires, three decide if a breath was missed" src="AASM scoring manual. Photo: AIIMS New Delhi.">
+  <Frame part={1} title="Of all those wires, three decide if a breath was missed"
+    line="The full test also records brain activity (EEG). A brief arousal seen there can confirm a hypopnea in place of the oxygen drop."
+    src="AASM scoring manual. Photo: AIIMS New Delhi."
+  >
     <div style={{ display: 'flex', gap: 80, alignItems: 'center' }}>
       <Photo src={psgPatient} w={680} h={680} />
       <div style={{ width: 900 }}>
@@ -649,10 +590,11 @@ const AHI: Page = () => (
     line="Doctors treat by band. An index of 60 and an index of 80 get the same treatment, so I will keep coming back to bands."
     src="Severity bands: AASM. Patient counts: Table 3 of the paper."
   >
-    <div style={{ fontFamily: serif, fontSize: 70, fontWeight: 700, lineHeight: 1.2 }}>
-      <span style={{ color: 'var(--osd-accent)' }}>Apnea-hypopnea index</span> <span style={{ color: C.muted }}>=</span> events <span style={{ color: C.muted }}>÷</span> hours asleep
+    <div style={{ fontFamily: serif, fontSize: 54, fontWeight: 700, lineHeight: 1.2, whiteSpace: 'nowrap' }}>
+      <span style={{ color: 'var(--osd-accent)' }}>Apnea-hypopnea index</span> <span style={{ color: C.muted }}>=</span> (apneas + hypopneas) <span style={{ color: C.muted }}>÷</span> hours asleep
     </div>
-    <div style={{ display: 'flex', gap: 16, marginTop: 80 }}>
+    <div style={{ fontSize: 32, color: C.soft, marginTop: 18 }}>An event is an apnea or a hypopnea. The index, AHI for short, counts both.</div>
+    <div style={{ display: 'flex', gap: 16, marginTop: 60 }}>
       <SevBand i={0} name="Normal" range="under 5" n={31} />
       <SevBand i={1} name="Mild" range="5 to 15" n={69} />
       <SevBand i={2} name="Moderate" range="15 to 30" n={63} />
@@ -702,7 +644,7 @@ const MRow = ({ name, eg, a, e, c, hi }: { name: string; eg?: string; a: 'yes' |
 const Modalities: Page = () => (
   <Frame
     part={1}
-    title="Phones, watches and Wi-Fi only see the body move"
+    title="Unobtrusive methods so far sense only movement"
     line="The ApneaApp authors wrote in 2015 that an obstructive event may barely show in chest movement but would show at the nose."
     src="Table 2 of the paper. Filled circle: measured. Half circle: depends on where the sensor is placed."
   >
@@ -760,8 +702,6 @@ const InhaleExhalePage: Page = () => (
   </Frame>
 );
 
-const sTop6: Series = { y: real.top6sig, color: C.nasal, label: 'nose' };
-const sChest: Series = { y: real.chestsig, color: C.chest, label: 'chest' };
 
 const SpecRow = ({ k, v }: { k: string; v: string }) => (
   <div style={{ display: 'flex', alignItems: 'baseline', padding: '20px 0', borderTop: `1px solid ${C.rule}` }}>
@@ -943,21 +883,37 @@ const PipelinePage: Page = () => (
   </Frame>
 );
 
+// The pixels around a volunteer's nose, 36 x 27 of them, with a line between every pixel.
+const PixelCrop = ({ w }: { w: number }) => {
+  const h = (w * 27) / 36;
+  const lines: ReactNode[] = [];
+  for (let i = 0; i <= 36; i++) lines.push(<line key={`v${i}`} x1={i} x2={i} y1={0} y2={27} stroke="#ffffff" strokeWidth={0.03} opacity={0.35} />);
+  for (let k = 0; k <= 27; k++) lines.push(<line key={`h${k}`} x1={0} x2={36} y1={k} y2={k} stroke="#ffffff" strokeWidth={0.03} opacity={0.35} />);
+  return (
+    <div style={{ position: 'relative', width: w, height: h, borderRadius: 'var(--osd-radius)', overflow: 'hidden' }}>
+      <img src={volNose} alt="" style={{ width: w, height: h, display: 'block', imageRendering: 'pixelated' }} />
+      <svg width={w} height={h} viewBox="0 0 36 27" style={{ position: 'absolute', left: 0, top: 0 }}>
+        {lines}
+      </svg>
+    </div>
+  );
+};
+
 const TinyPage: Page = () => (
   <Frame
     part={4}
     title="The hard part: the nostrils are about 9 pixels wide"
-    line="The box is 9 by 6, so 54 pixels, and only about 12 of them are nostril. Each square on the right is one pixel."
-    src="A real frame and its real pixels. Average box size and nostril pixel count: Sections 4.2.2 and 5.4 of the paper."
+    line="The two darker patches inside the green box are the nostrils. On average the box is 9 by 6 pixels, and about 12 of those are nostril."
+    src="A volunteer recording at IIT Gandhinagar with the nostril box in green. Box size and nostril pixel count: Sections 4.2.2 and 5.4 of the paper."
   >
     <div style={{ display: 'flex', alignItems: 'center', gap: 60, justifyContent: 'center' }}>
       <div>
-        <RealFrame w={780} nose />
-        <Cap>The full frame, 256 × 192 pixels, with the nostril box</Cap>
+        <img src={volFrame} alt="" style={{ width: 780, height: 585, display: 'block', imageRendering: 'pixelated', borderRadius: 'var(--osd-radius)' }} />
+        <Cap>The full frame, 256 × 192 pixels</Cap>
       </div>
       <div className="ae-fade">
-        <NoseCrop w={860} grid />
-        <Cap>The same box enlarged. Each square is one pixel.</Cap>
+        <PixelCrop w={860} />
+        <Cap>The area around the box, enlarged. Each square is one pixel.</Cap>
       </div>
     </div>
   </Frame>
@@ -1048,31 +1004,6 @@ const IouPage: Page = () => (
   </Frame>
 );
 
-const sBox: Series = { y: real.boxsig, color: C.ink, label: 'box', width: 2.5 };
-const boxPct = Math.round(100 * real.ratio.box);
-
-const Top6: Page = () => (
-  <Frame
-    part={4}
-    title="Signal 1a: keep the six pixels that breathe the most"
-    line={`In this minute, averaging all 54 pixels leaves ${boxPct}% of the swing. Neighbouring pixels move in opposite directions and cancel.`}
-    src="Our processing of one study recording, following Section 4.2.2. In this patient the strongest pixels lie along the sensor tube under the nose."
-  >
-    <div style={{ display: 'flex', gap: 60, alignItems: 'center' }}>
-      <div>
-        <NoseCrop w={800} src={realRms} top6 />
-        <Cap w={800}>How strongly each pixel varies at breathing rates (0.1 to 0.7 Hz). White squares: the six strongest.</Cap>
-      </div>
-      <div>
-        <div style={{ display: 'flex', gap: 34 }}>
-          <Key color={C.nasal} label="mean of the six pixels" />
-          <Key color={C.ink} label="mean of the whole 9 × 6 box" />
-        </div>
-        <Plot w={840} h={470} series={[sTop6, sBox]} />
-      </div>
-    </div>
-  </Frame>
-);
 
 const Readout: Page = () => (
   <Frame
@@ -1190,11 +1121,11 @@ const RRPage: Page = () => (
   <Frame
     part={5}
     title="The breathing-rate table"
-    line="During normal sleep the breathing rate from the camera is typically within a fraction of a breath of the wired sensor it replaces."
+    line="During normal sleep the breathing rate from the camera is typically within a fraction of a breath of the wired sensor it replaces. Errors are absolute errors, aggregated over all windows."
     src="Breaths per minute over 30 s windows, 261 nights, event-free sleep · Table 6 of the paper"
   >
     <div style={{ width: 1680 }}>
-      <RRRow head name="Signal from the camera" vs="" med="Median error" mean="Mean error" within="Within 2 breaths a minute" />
+      <RRRow head name="Signal from the camera" vs="" med="Median absolute error" mean="Mean absolute error" within="Within 2 breaths a minute" />
       <Steps>
         <Step>
           <RRRow name="Airflow, from the nostrils" vs="against the thermistor under the nose" med="0.15" mean="1.96" within="80%" color={C.nasal} />
@@ -1606,7 +1537,7 @@ const Opening: Page = () => (
     <div style={{ display: 'flex', gap: 80, alignItems: 'center' }}>
       <Gif src={gNight} w={920} h={690} />
       <div style={{ width: 700 }}>
-        <p style={{ fontFamily: serif, fontSize: 62, lineHeight: 1.18, fontWeight: 700, margin: 0 }}>A patient asleep in a hospital sleep lab, filmed in heat.</p>
+        <p style={{ fontFamily: serif, fontSize: 62, lineHeight: 1.18, fontWeight: 700, margin: 0 }}>A patient asleep in a hospital sleep lab, seen by a thermal camera.</p>
         <p style={{ fontSize: 34, lineHeight: 1.45, color: DK.soft, marginTop: 40 }}>
           Every wire you can see belongs to the hospital's test. Our camera is on a stand at the foot of the bed.
         </p>
@@ -1623,7 +1554,7 @@ const Ask: Page = () => (
         Are they breathing?
       </p>
       <p style={{ fontSize: 42, lineHeight: 1.4, color: DK.soft, marginTop: 60, maxWidth: 1350 }}>
-        A sleep lab answers that with sensors on the nose, the chest and a finger. We wanted to answer it from the video alone.
+        A sleep lab answers that with sensors on the nose, the chest and a finger. We wanted to answer it unobtrusively, with nothing attached to the person.
       </p>
     </div>
     <PageNo light />
@@ -1754,22 +1685,6 @@ const Lane = ({ top, color, label }: { top: number; color: string; label: string
   <div style={{ position: 'absolute', left: 28, top, fontSize: 30, fontWeight: 700, color }}>{label}</div>
 );
 
-const NoseGif: Page = () => (
-  <Frame
-    dark
-    part={2}
-    title="Now the same thing in a sleeping patient"
-    line={`About ${real.rate.nose.toFixed(0)} breaths a minute, read from heat alone.`}
-    src="Our processing of one study recording, following Section 4.2.2. In this patient the strongest pixels lie along the sensor tube under the nose."
-  >
-    <Gif src={gNose} w={1700} h={510} />
-    <div style={{ display: 'flex', fontSize: 28, lineHeight: 1.35, color: DK.soft, marginTop: 18 }}>
-      <div style={{ width: 680 }}>The real pixels around the nose. White outlines mark the six we read.</div>
-      <div style={{ color: DK.nasal }}>Their brightness over 20 seconds. Each wave is one breath.</div>
-    </div>
-  </Frame>
-);
-
 const Swatch = ({ color, label }: { color: string; label: string }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: 22, fontSize: 36, padding: '14px 0' }}>
     <div style={{ width: 44, height: 44, borderRadius: 4, background: color }} />
@@ -1781,8 +1696,8 @@ const BandGif: Page = () => (
   <Frame
     dark
     part={2}
-    title="Now hide everything that does not change with breathing"
-    src="Our processing of the same recording: every pixel filtered to keep only changes at 0.1 to 0.7 Hz, the range of breathing"
+    title="A sleeping patient, with only the breathing left in"
+    src="Our processing of one study recording: every pixel filtered to keep only changes at 0.1 to 0.7 Hz, the range of breathing"
   >
     <div style={{ display: 'flex', gap: 80, alignItems: 'center' }}>
       <Gif src={gBand} w={920} h={690} />
@@ -1791,7 +1706,7 @@ const BandGif: Page = () => (
         <Swatch color="#ff8c28" label="warmer than a moment ago" />
         <p style={{ fontFamily: serif, fontSize: 50, lineHeight: 1.22, fontWeight: 700, margin: '50px 0 0' }}>What is left is the breath.</p>
         <p style={{ fontSize: 33, lineHeight: 1.45, color: DK.soft, marginTop: 26 }}>
-          You can see it at the nose, and in the folds of the shirt as the chest moves.
+          You can see it under the nose, where the hospital's sensor tube sits, and in the folds of the shirt as the chest moves.
         </p>
       </div>
     </div>
@@ -1803,7 +1718,7 @@ const ChestGif: Page = () => (
     dark
     part={2}
     title="The chest rises and falls, and the camera sees that too"
-    line={`Same patient, same 20 seconds. The chest gives ${real.rate.chest.toFixed(0)} breaths a minute, the same as the nose.`}
+    line={`A patient from the study. Count the waves: about ${real.rate.chest.toFixed(0)} breaths a minute.`}
     src="Our processing: Farnebäck dense optical flow, as in Section 4.2.3 of the paper. Arrows enlarged to be visible."
   >
     <Gif src={gChest} w={1700} h={567} />
@@ -1926,17 +1841,17 @@ const StepCol = ({ n, title, text, children }: { n: number; title: string; text:
 );
 
 const FourSteps: Page = () => (
-  <Frame part={4} title="The whole system in four steps" src="Pictures: a study frame, our signals from it, Figure 2d of the paper, and the AASM severity bands">
+  <Frame part={4} title="The whole system in four steps" src="Pictures: the system figure and Figure 2d of the paper, a volunteer's nostril signal, and the AASM severity bands">
     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
       <Steps>
         <Step>
           <StepCol n={1} title="Find" text="Locate the nostrils and the chest in every frame.">
-            <RealFrame w={392} nose chest />
+            <img src={archA} alt="" style={{ width: 392, height: 294, objectFit: 'contain', background: C.white, display: 'block' }} />
           </StepCol>
         </Step>
         <Step>
           <StepCol n={2} title="Read" text="Turn each one into a signal: airflow and effort.">
-            <img src={gBoth} alt="" style={{ width: 392, display: 'block' }} />
+            <video src={tNose} autoPlay loop muted playsInline style={{ width: 392, height: 294, objectFit: 'cover', objectPosition: '100% 50%', display: 'block' }} />
           </StepCol>
         </Step>
         <Step>
@@ -1962,16 +1877,16 @@ const RRBig: Page = () => (
   <Frame
     part={5}
     title="First check: does it follow real breathing?"
-    line="These are medians. A few windows miss badly, so the mean errors are larger: 1.96 and 2.19."
+    line="Each is the median of the absolute error. A few windows miss badly, so the mean absolute errors are larger: 1.96 and 2.19."
     src="Breaths per minute over 30 s windows, 261 nights, sleep without events · Table 6 of the paper"
   >
     <div style={{ display: 'flex', gap: 120 }}>
       <Steps>
         <Step>
-          <Stat n="0.15" label="breaths a minute: how far the nose signal is from the sensor under the nose" color={C.nasal} size={200} w={760} />
+          <Stat n="0.15" label="breaths a minute: median absolute error of the nose signal, against the sensor under the nose" color={C.nasal} size={200} w={760} />
         </Step>
         <Step>
-          <Stat n="0.29" label="breaths a minute: how far the chest signal is from the belt around the chest" color={C.chest} size={200} w={760} />
+          <Stat n="0.29" label="breaths a minute: median absolute error of the chest signal, against the belt around the chest" color={C.chest} size={200} w={760} />
         </Step>
       </Steps>
     </div>
@@ -2067,7 +1982,7 @@ const deck: [Page, string][] = [
   [India, 'Both numbers are as cited in our paper. 400,000 is just the division.'],
   [Opening, 'This is the turn in the talk. Say nothing for five seconds. Then point at the dark band on the chest (the recorder) and the loop under the nose (the cannula tube).'],
   [Ask, 'Ask the room. Most will say yes, because the chest moves. Hold that thought for the obstructive apnea slide.'],
-  [ThreeSignals, 'One click each. PSG records EEG and more, but the breathing rules use these three.'],
+  [ThreeSignals, 'One click each. PSG records much more. EEG matters here too: an arousal can confirm a hypopnea, so a complete scoring uses it. Our camera cannot see arousals.'],
   [RealOA, 'This is the picture I most want people to remember. Go back to the question from the start: the chest was moving. Here the chest is moving too, and no air is getting in.'],
   [RealHyp, 'A hypopnea needs airflow down by 30% for ten seconds and an oxygen drop of 3%. The camera cannot see oxygen, which is why this matters later.'],
   [AHI, 'The four counts add to 261.'],
@@ -2077,8 +1992,7 @@ const deck: [Page, string][] = [
   [InhaleExhalePage, 'The dark patch at the nostrils on the left is cool air going in. Rishiraj used the same effect in JoulesEye to estimate energy spent during exercise.'],
   [VolNose, 'This clip and the next are from our early days: a lab member, awake, lying still, no hospital sensors on the face. It is the cleanest view of the effect.'],
   [VolChest, 'Same person, same recording.'],
-  [NoseGif, 'Let it loop once. Left is the real crop, about 36 by 27 pixels, with contrast stretched. This is our own processing of one clip, not a figure from the paper. The six pixels sit along the cannula tube here, so they carry some movement as well as temperature.'],
-  [BandGif, 'This one gets a reaction, so give it time. Be straight about it: most of the bright bands are edges of clothing moving with the chest, which is motion and not temperature. Both are breathing.'],
+  [BandGif, 'This one gets a reaction, so give it time. Be straight about it: the bright bands are the cannula tube under the nose and edges of clothing moving with the chest. That is movement with the breath, not nostril temperature. The volunteer clip two slides back is the clean view of the temperature effect.'],
   [ChestGif, 'The arrows are real flow vectors, scaled up a lot. The true movement is a small fraction of a pixel per frame.'],
   [PatientLive, 'Let it play through once. The boxes here were placed by an early version of the pipeline. Nothing is attached to the patient to get these four traces.'],
   [CameraPhotos, 'The camera is at the foot of the bed, looking up the body. Videos are saved in ten-minute pieces by a Raspberry Pi 5 whose clock is synchronised with the PSG machine. Our earlier slides put the camera at about Rs 30,000. That figure is not in the paper, so say it only if asked.'],
@@ -2088,7 +2002,7 @@ const deck: [Page, string][] = [
   [ScalePage, 'ApneaApp had 37 patients. Scebba and colleagues had 30 healthy volunteers lying on their backs, with two cameras. Real patients turn over, pull up blankets, and have events no volunteer can act out.'],
   [C4, ''],
   [FourSteps, 'One click per step. Do not explain the networks here. The detector is RT-DETR, the event model is a small 1D U-Net, and both are in the backup slides.'],
-  [TinyPage, 'Both pictures are real. The dark arc on the right is the nasal cannula tube from the sleep study, which a home user would not be wearing.'],
+  [TinyPage, 'Both pictures are real, from the volunteer clip. The green box was drawn when the clip was made. In patients the hospital cannula sits right under the nostrils, which makes this harder still.'],
   [TurnGif, 'This is one minute at four times speed. When there was no nostril detection, a manual review of 119 frames found the face hidden in 42%, partly visible in 38% and fully visible in 20%. Median visibility per night is 80.9%.'],
   [SegReal, 'This is straight from the paper. Grey bands are the physician, black bars are ours. Point out that our bars start a little early and end a little late.'],
   [C5, ''],
@@ -2113,7 +2027,6 @@ const deck: [Page, string][] = [
   [PipelinePage, 'The full system figure, for anyone who asks how the blocks connect.'],
   [TwoStage, 'We compared six detectors. RT-DETR-L had the best nostril recall and mAP. Nostrils are scored at IoU 0.25 and the chest at 0.5.'],
   [IouPage, 'The numbers are simple counting: 48 shared pixels out of 60 covered, and so on.'],
-  [Top6, 'One minute from one patient. The strongest pixels sit along the cannula tube. The slide shows the selection step, not a validation.'],
   [Readout, 'The target is the 5 second RMS envelope of the nasal pressure, divided by its median over the night. Three folds, grouped by patient.'],
   [WindowPage, 'Short windows split one event in two. Long windows merge several. Either way the count is wrong.'],
   [SegModel, 'Training: class-weighted cross-entropy on 600 second windows. A prediction matches a physician event when they overlap with IoU of at least 0.3.'],

@@ -42,4 +42,5 @@ pnpm sync:skills
 - Style: plain literal titles that fit on one line, written to be spoken (first person, "we"), no em or en dashes, hairline tables and thin bars. Run the humanizer skill over new text.
 - Colours have fixed meanings: blue airflow at the nose, orange chest effort, crimson blood oxygen, teal ApneaEye (camera), slate wired PSG sensors.
 - Check: `npm run dev -- --port 5199`, then `PUPPETEER_FROM=$HOME/git/dl-teaching/ node scripts/shots.mjs shots/x` screenshots every page and reports overflow.
+- Student review, 6 Dec 2026: the auto-detected nostril box in `real.json` (clip AP_01) sits on the cannula tube, not the nostrils. Nothing in the deck may use `real.box` or `real.top6`; nostril pictures come from the volunteer clip, where the box is right. Also from that review: say "unobtrusive", say an event is an apnea or a hypopnea, mention EEG arousals, and call the breathing-rate numbers median absolute errors.
 - Deploy: GitHub Pages builds from `master` (the Pages environment only allows that branch). Push with `git push origin main main:master`.

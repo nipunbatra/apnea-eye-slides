@@ -1,13 +1,12 @@
 """Looping GIFs for the deck, all from the study's thermal clips (256 x 192, 25 Hz). No drawn stand-ins.
 
 Run:  uv run --with opencv-python-headless --with numpy --with scipy --with matplotlib python scripts/make_gifs.py
-Needs slides/apnea-eye/assets/real.json from make_figs.py (nostril box, six pixels, chest box).
+Needs slides/apnea-eye/assets/real.json from make_figs.py (chest box and chest signal). The nostril box in that file is
+wrong for this patient (it sits on the cannula tube), so nothing here uses it.
 
   g-night.gif      one patient breathing, real speed
-  g-nose.gif       the pixels around the nose, next to the signal read from six of them
   g-chest.gif      optical-flow arrows on the chest, next to the chest signal
   g-breathband.gif the same video with everything removed except change at breathing rates
-  g-both.gif       the nose and chest signals drawing together
   g-nights.gif     four patients, four nights
   g-turn.gif       a patient turning over, four times real speed
 """
@@ -71,22 +70,9 @@ v = load(SUBJ, T0, 60)
 lo, hi = np.percentile(v, 1), np.percentile(v, 99.8)
 DUR = 20; FPS = 12.5
 v2 = v[: DUR * FS].astype(np.float32).reshape(-1, 2, 192, 256).mean(1)       # 12.5 frames a second
-nose = np.interp(np.linspace(0, DUR * 5 - 1, len(v2)), np.arange(DUR * 5), np.array(real["top6sig"][: DUR * 5]))
 chest = np.interp(np.linspace(0, DUR * 5 - 1, len(v2)), np.arange(DUR * 5), np.array(real["chestsig"][: DUR * 5]))
 
 gif("g-night", [colour(f, lo, hi) for f in v2], FPS, 64)
-
-# the pixels around the nose, stretched in contrast so the swing is visible, beside the signal from six of them
-cx, cy, cw, ch = real["crop"]; crop = v2[:, cy:cy + ch, cx:cx + cw]
-clo, chi = np.percentile(crop, 2), np.percentile(crop, 99.5)
-frames = []
-for i, f in enumerate(crop):
-    left = up(colour(f, clo, chi), 16)                                        # 576 x 432
-    for x, y in real["top6"]:
-        cv2.rectangle(left, ((x - cx) * 16, (y - cy) * 16), ((x - cx + 1) * 16 - 1, (y - cy + 1) * 16 - 1), (255, 255, 255), 1)
-    right = trace_panel(864, 432, [(nose, BLUE)], i, len(crop))
-    frames.append(np.hstack([left, right]))
-gif("g-nose", frames, FPS, 64)
 
 # optical flow on the chest
 x0, y0, w, h = real["chest"]; raw = v[: DUR * FS]; frames = []; prev = None
@@ -106,9 +92,6 @@ for i, f in enumerate(v2):
     right = trace_panel(640, 384, [(chest, ORANGE)], i, len(v2))
     frames.append(np.hstack([left, right]))
 gif("g-chest", frames, FPS, 64)
-
-# both signals drawing together, no video
-gif("g-both", [trace_panel(1400, 460, [(nose, BLUE), (chest, ORANGE)], i, len(v2)) for i in range(len(v2))], FPS, 32)
 
 # everything removed except change at breathing rates: cooler than usual in blue, warmer in orange
 n = (len(v) // 5) * 5; v5 = v[:n].astype(np.float32).reshape(-1, 5, 192, 256).mean(1)
