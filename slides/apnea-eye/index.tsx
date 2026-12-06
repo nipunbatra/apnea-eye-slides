@@ -1,0 +1,1930 @@
+import {
+  type DesignSystem,
+  type Page,
+  type SlideMeta,
+  Step,
+  Steps,
+  useSlidePageNumber,
+} from '@open-slide/core';
+import type { CSSProperties, ReactNode } from 'react';
+import real from './assets/real.json';
+import bedside from './assets/bedside.jpg';
+import psgPatient from './assets/psg-patient.jpg';
+import psgKit from './assets/psg-kit.jpg';
+import labSetup from './assets/lab-setup.jpg';
+import inhaleExhale from './assets/inhale-exhale.jpg';
+import eventOA from './assets/event-oa.png';
+import eventHyp from './assets/event-hyp.png';
+import multiWindow from './assets/multi-window.png';
+import heroD from './assets/hero-d.png';
+import archFull from './assets/arch-full.png';
+import archA from './assets/arch-a.png';
+import archB from './assets/arch-b.png';
+import archC1 from './assets/arch-c1.png';
+import archD from './assets/arch-d.png';
+import cmA from './assets/cm-a.png';
+import cmB from './assets/cm-b.png';
+import cmC from './assets/cm-c.png';
+import ahiAgreement from './assets/ahi-agreement.png';
+import tstFig from './assets/tst.png';
+import envTemp from './assets/env-temp.png';
+import realFrame from './assets/real-frame.png';
+import realNose from './assets/real-nose.png';
+import realRms from './assets/real-rms.png';
+import nightB from './assets/real-night-b.png';
+import nightC from './assets/real-night-c.png';
+import nightD from './assets/real-night-d.png';
+import realClip from './assets/real-clip.mp4';
+
+export const design: DesignSystem = {
+  palette: { bg: '#faf7f2', text: '#1f1b16', accent: '#c44536' },
+  fonts: {
+    display: '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
+    body: '-apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", system-ui, sans-serif',
+  },
+  typeScale: { hero: 150, body: 36 },
+  radius: 8,
+};
+
+// Colours with one meaning each, used the same way on every page.
+const C = {
+  ink: '#1f1b16',
+  soft: '#57504a',
+  muted: '#8a8179',
+  rule: '#ded6c9',
+  panel: '#f1ece3',
+  white: '#ffffff',
+  night: '#0d0820', // the dark of a thermal frame
+  nasal: '#1f5fbf', // airflow at the nose
+  chest: '#c2410c', // chest and belly effort
+  spo2: '#be123c', // blood oxygen
+  cam: '#0f766e', // ApneaEye, the thermal camera
+  psg: '#475569', // wired contact sensors (PSG)
+};
+const SEV = ['#efe0cf', '#e2ad8a', '#cd7354', '#a8322a']; // normal, mild, moderate, severe
+const serif = 'var(--osd-font-display)';
+const num: CSSProperties = { fontVariantNumeric: 'tabular-nums lining-nums' };
+const PARTS = ['The problem', 'Breath as heat', 'The data', 'From video to events', 'How well it works'];
+
+// Every number below is from the paper (arXiv:2611.39743); the table is named beside each block.
+const D = {
+  events: { hypopnea: 27726, obstructive: 16465, mixed: 540, central: 525, total: 45256 }, // Table 3
+  // Table 4. Each row: AHI error (events/h), ICC, exact severity (%), within one band (%)
+  t4: [
+    { k: 'Chest motion', cam: [11.5, 0.78, 53.4, 89.3], psg: [9.6, 0.862, 61.1, 93.1] },
+    { k: 'Nasal airflow', cam: [11.4, 0.78, 60.0, 89.7], psg: [8.4, 0.888, 64.8, 94.4] },
+    { k: 'Nasal airflow + chest motion', cam: [9.7, 0.858, 62.1, 93.3], psg: [8.4, 0.887, 64.9, 94.3] },
+    { k: 'Nasal + chest + oximeter', cam: [6.8, 0.919, 69.9, 97.9], psg: [6.9, 0.911, 70.3, 97.3] },
+  ],
+  // Table 5: nights grouped by share of sleep with nostrils in view; AHI error for chest only, then nasal + chest
+  vis: [
+    { g: 'under 50%', n: 46, T: 10.1, NT: 9.22 },
+    { g: '50 to 70%', n: 48, T: 15.75, NT: 12.08 },
+    { g: '70 to 90%', n: 80, T: 10.52, NT: 8.95 },
+    { g: '90% or more', n: 87, T: 10.85, NT: 9.45 },
+  ],
+  // Table 8: share of sleep, share of events, nostrils in view (%)
+  pos: { supine: [66.6, 74.7, 84.2], left: [13.0, 11.4, 62.6], right: [19.1, 13.3, 54.2] },
+};
+const nf = (x: number) => x.toLocaleString('en-US');
+
+const fill: CSSProperties = {
+  width: '100%',
+  height: '100%',
+  fontFamily: 'var(--osd-font-body)',
+  background: 'var(--osd-bg)',
+  color: 'var(--osd-text)',
+  position: 'relative',
+};
+
+// Motion plays once when a page appears. Print and reduced motion show the final state.
+const CSS = `
+@keyframes ae-draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+.ae-draw { stroke-dasharray: 1; animation: ae-draw 3.2s ease-out both }
+@keyframes ae-fade { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+.ae-fade { animation: ae-fade .7s ease-out both }
+@keyframes ae-growx { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+.ae-growx { transform-box: fill-box; transform-origin: left center; animation: ae-growx 1s cubic-bezier(.2,.7,.2,1) both }
+@keyframes ae-pulse { 0%, 100% { opacity: .35 } 50% { opacity: 1 } }
+.ae-pulse { animation: ae-pulse 2.86s ease-in-out infinite }
+@media (prefers-reduced-motion: reduce) { .ae-draw, .ae-fade, .ae-growx, .ae-pulse { animation: none } }
+@media print { .ae-draw, .ae-fade, .ae-growx, .ae-pulse { animation: none } }
+`;
+
+// ---------------------------------------------------------------- page chrome
+
+const PageNo = ({ light }: { light?: boolean }) => {
+  const { current, total } = useSlidePageNumber();
+  return (
+    <div style={{ position: 'absolute', right: 110, bottom: 40, fontSize: 22, color: light ? '#8f88a6' : C.muted, ...num }}>
+      {current} / {total}
+    </div>
+  );
+};
+
+const RouteDot = ({ on }: { on: boolean }) => (
+  <div style={{ width: 54, height: 6, borderRadius: 3, background: on ? 'var(--osd-accent)' : C.rule }} />
+);
+
+const Route = ({ part }: { part: number }) => (
+  <div style={{ position: 'absolute', right: 110, top: 76, display: 'flex', gap: 10 }}>
+    <RouteDot on={part === 1} />
+    <RouteDot on={part === 2} />
+    <RouteDot on={part === 3} />
+    <RouteDot on={part === 4} />
+    <RouteDot on={part === 5} />
+  </div>
+);
+
+const Frame = ({
+  part,
+  title,
+  line,
+  src,
+  children,
+}: {
+  part: number;
+  title: ReactNode;
+  line?: ReactNode;
+  src?: ReactNode;
+  children?: ReactNode;
+}) => (
+  <div style={fill}>
+    <style>{CSS}</style>
+    <div
+      style={{
+        position: 'absolute',
+        left: 110,
+        top: 62,
+        fontSize: 23,
+        letterSpacing: '0.16em',
+        textTransform: 'uppercase',
+        color: 'var(--osd-accent)',
+        fontWeight: 600,
+      }}
+    >
+      {part === 0 ? 'ApneaEye' : `Part ${part} · ${PARTS[part - 1]}`}
+    </div>
+    {part > 0 && <Route part={part} />}
+    <h2 style={{ position: 'absolute', left: 110, right: 110, top: 100, margin: 0, fontFamily: serif, fontSize: 58, lineHeight: 1.15, fontWeight: 700 }}>
+      {title}
+    </h2>
+    <div
+      data-body=""
+      style={{ position: 'absolute', left: 110, right: 110, top: 205, bottom: 160, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}
+    >
+      {children}
+    </div>
+    {line && (
+      <div
+        style={{
+          position: 'absolute',
+          left: 110,
+          right: 260,
+          bottom: 54,
+          minHeight: 84,
+          display: 'flex',
+          alignItems: 'center',
+          borderLeft: '4px solid var(--osd-accent)',
+          paddingLeft: 26,
+          fontSize: 31,
+          lineHeight: 1.35,
+          color: C.soft,
+        }}
+      >
+        <span>{line}</span>
+      </div>
+    )}
+    {src && (
+      <div style={{ position: 'absolute', left: 110, right: 280, bottom: 16, fontSize: 20, color: C.muted, whiteSpace: 'nowrap' }}>{src}</div>
+    )}
+    <PageNo />
+  </div>
+);
+
+const PartRow = ({ n, now }: { n: number; now: number }) => (
+  <div
+    style={{
+      display: 'flex',
+      alignItems: 'baseline',
+      gap: 26,
+      padding: '16px 0',
+      borderTop: `1px solid ${n === now ? C.ink : C.rule}`,
+      fontSize: 32,
+      fontWeight: n === now ? 700 : 400,
+      color: n === now ? C.ink : C.muted,
+    }}
+  >
+    <span style={{ fontFamily: serif, width: 30, color: n === now ? 'var(--osd-accent)' : C.muted }}>{n}</span>
+    {PARTS[n - 1]}
+  </div>
+);
+
+const SectionPage = ({ n, goal, how }: { n: number; goal: string; how: string }) => (
+  <div style={fill}>
+    <style>{CSS}</style>
+    <div style={{ position: 'absolute', left: 110, top: 170, width: 1020 }}>
+      <div style={{ fontSize: 26, letterSpacing: '0.18em', color: 'var(--osd-accent)', fontWeight: 600 }}>PART {n} OF 5</div>
+      <h1 style={{ fontFamily: serif, fontSize: 112, lineHeight: 1.05, margin: '20px 0 64px', fontWeight: 700 }}>{PARTS[n - 1]}</h1>
+      <p style={{ fontFamily: serif, fontSize: 50, lineHeight: 1.25, margin: '0 0 34px' }}>{goal}</p>
+      <p style={{ fontSize: 34, lineHeight: 1.4, margin: 0, color: C.soft, maxWidth: 900 }}>{how}</p>
+    </div>
+    <div style={{ position: 'absolute', right: 110, top: 330, width: 520 }}>
+      <PartRow n={1} now={n} />
+      <PartRow n={2} now={n} />
+      <PartRow n={3} now={n} />
+      <PartRow n={4} now={n} />
+      <PartRow n={5} now={n} />
+    </div>
+    <PageNo />
+  </div>
+);
+
+// ---------------------------------------------------------------- small pieces
+
+// A figure from the paper, on a white plate so its own white background looks deliberate.
+const Fig = ({ src, w, h, pad = 22 }: { src: string; w: number; h: number; pad?: number }) => (
+  <div style={{ width: w, height: h, boxSizing: 'border-box', background: C.white, border: `1px solid ${C.rule}`, borderRadius: 'var(--osd-radius)', padding: pad }}>
+    <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+  </div>
+);
+
+const Photo = ({ src, w, h, pos = 'center' }: { src: string; w: number; h: number; pos?: string }) => (
+  <img src={src} alt="" style={{ width: w, height: h, objectFit: 'cover', objectPosition: pos, borderRadius: 'var(--osd-radius)', display: 'block' }} />
+);
+
+const Cap = ({ children, w }: { children: ReactNode; w?: number }) => (
+  <div style={{ fontSize: 24, lineHeight: 1.35, color: C.muted, marginTop: 12, width: w }}>{children}</div>
+);
+
+const Stat = ({ n, label, color = C.ink, size = 96, w }: { n: ReactNode; label: ReactNode; color?: string; size?: number; w?: number }) => (
+  <div style={{ width: w }}>
+    <div style={{ fontFamily: serif, fontSize: size, fontWeight: 700, lineHeight: 1, color, ...num }}>{n}</div>
+    <div style={{ fontSize: 29, lineHeight: 1.35, color: C.soft, marginTop: 14 }}>{label}</div>
+  </div>
+);
+
+const Key = ({ color, label, dashed }: { color: string; label: string; dashed?: boolean }) => (
+  <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 25, color: C.soft }}>
+    <div style={{ width: 34, height: dashed ? 20 : 12, borderRadius: 2, background: dashed ? 'transparent' : color, border: dashed ? `3px dashed ${color}` : 'none', boxSizing: 'border-box' }} />
+    {label}
+  </div>
+);
+
+// A numbered point in a plain list: used where there are three or four things to say.
+const Point = ({ n, title, children, color = C.ink, nw = 300, pad = 26 }: { n: ReactNode; title: ReactNode; children?: ReactNode; color?: string; nw?: number; pad?: number }) => (
+  <div style={{ display: 'flex', gap: 40, padding: `${pad}px 0`, borderTop: `1px solid ${C.rule}`, alignItems: 'baseline' }}>
+    <div style={{ width: nw, flexShrink: 0, fontFamily: serif, fontSize: 66, fontWeight: 700, color, lineHeight: 1, whiteSpace: 'nowrap', ...num }}>{n}</div>
+    <div>
+      <div style={{ fontSize: 41, fontWeight: 700, lineHeight: 1.25 }}>{title}</div>
+      {children && <div style={{ fontSize: 32, lineHeight: 1.4, color: C.soft, marginTop: 8, maxWidth: 1200 }}>{children}</div>}
+    </div>
+  </div>
+);
+
+// ---------------------------------------------------------------- real thermal data
+
+const F = real.frame; // 256 x 192
+// The real frame with boxes drawn in its own pixel coordinates.
+const RealFrame = ({ w, nose, chest, arrows, src = realFrame }: { w: number; nose?: boolean; chest?: boolean; arrows?: boolean; src?: string }) => {
+  const h = (w * F[1]) / F[0];
+  const amax = Math.max(...real.arrows.map((a) => Math.hypot(a[2], a[3])));
+  return (
+    <div style={{ position: 'relative', width: w, height: h, borderRadius: 'var(--osd-radius)', overflow: 'hidden', background: C.night }}>
+      <img src={src} alt="" style={{ width: w, height: h, display: 'block', imageRendering: 'pixelated' }} />
+      <svg width={w} height={h} viewBox={`0 0 ${F[0]} ${F[1]}`} style={{ position: 'absolute', left: 0, top: 0 }}>
+        {chest && <rect x={real.chest[0]} y={real.chest[1]} width={real.chest[2]} height={real.chest[3]} fill="none" stroke="#ffb38a" strokeWidth={0.9} />}
+        {nose && <rect x={real.box[0]} y={real.box[1]} width={real.box[2]} height={real.box[3]} fill="none" stroke="#9cc4ff" strokeWidth={0.9} />}
+        {arrows &&
+          real.arrows.map((a) => {
+            const k = 7 / amax;
+            return <line key={`${a[0]},${a[1]}`} x1={a[0]} y1={a[1]} x2={a[0] + a[2] * k} y2={a[1] + a[3] * k} stroke="#ffffff" strokeWidth={0.55} strokeLinecap="round" opacity={0.9} />;
+          })}
+      </svg>
+    </div>
+  );
+};
+
+// The real pixels around the nose (36 x 27 of them), with the 9 x 6 box and, optionally, the six chosen pixels.
+const NoseCrop = ({ w, src = realNose, box = true, top6, grid }: { w: number; src?: string; box?: boolean; top6?: boolean; grid?: boolean }) => {
+  const [cx, cy, cw, ch] = real.crop;
+  const h = (w * ch) / cw;
+  const lines: ReactNode[] = [];
+  if (grid) {
+    for (let i = 0; i <= cw; i++) lines.push(<line key={`v${i}`} x1={cx + i} x2={cx + i} y1={cy} y2={cy + ch} stroke="#ffffff" strokeWidth={0.03} opacity={0.3} />);
+    for (let j = 0; j <= ch; j++) lines.push(<line key={`h${j}`} x1={cx} x2={cx + cw} y1={cy + j} y2={cy + j} stroke="#ffffff" strokeWidth={0.03} opacity={0.3} />);
+  }
+  return (
+    <div style={{ position: 'relative', width: w, height: h, borderRadius: 'var(--osd-radius)', overflow: 'hidden' }}>
+      <img src={src} alt="" style={{ width: w, height: h, display: 'block', imageRendering: 'pixelated' }} />
+      <svg width={w} height={h} viewBox={`${cx} ${cy} ${cw} ${ch}`} style={{ position: 'absolute', left: 0, top: 0 }}>
+        {lines}
+        {box && <rect x={real.box[0]} y={real.box[1]} width={real.box[2]} height={real.box[3]} fill="none" stroke="#9cc4ff" strokeWidth={0.18} />}
+        {top6 && real.top6.map((p) => <rect key={`${p[0]},${p[1]}`} className="ae-pulse" x={p[0] + 0.08} y={p[1] + 0.08} width={0.84} height={0.84} fill="none" stroke="#ffffff" strokeWidth={0.16} />)}
+      </svg>
+    </div>
+  );
+};
+
+type Series = { y: number[]; color: string; label: string; width?: number };
+// A plot of real signals: 60 seconds sampled five times a second, with a time axis.
+const Plot = ({ w, h, series, range = 1.25, T = 60 }: { w: number; h: number; series: Series[]; range?: number; T?: number }) => {
+  const padL = 16;
+  const padB = 46;
+  const ph = h - padB - 10;
+  const pw = w - padL - 30;
+  const px = (i: number, n: number) => padL + (pw * i) / (n - 1);
+  const py = (v: number) => 10 + ph / 2 - (v / range) * (ph / 2);
+  const ticks = [0, 10, 20, 30, 40, 50, 60];
+  return (
+    <svg width={w} height={h} style={{ display: 'block', fontFamily: 'inherit' }}>
+      <line x1={padL} x2={padL + pw} y1={py(0)} y2={py(0)} stroke={C.rule} strokeWidth={1.5} />
+      {series.map((s) => (
+        <path
+          key={s.label}
+          className="ae-draw"
+          pathLength={1}
+          d={s.y.map((v, i) => `${i ? 'L' : 'M'}${px(i, s.y.length).toFixed(1)} ${py(v).toFixed(1)}`).join('')}
+          fill="none"
+          stroke={s.color}
+          strokeWidth={s.width ?? 3}
+          strokeLinejoin="round"
+        />
+      ))}
+      <line x1={padL} x2={padL + pw} y1={h - padB} y2={h - padB} stroke={C.muted} strokeWidth={1.5} />
+      {ticks.map((t) => (
+        <g key={t}>
+          <line x1={padL + (pw * t) / T} x2={padL + (pw * t) / T} y1={h - padB} y2={h - padB + 8} stroke={C.muted} strokeWidth={1.5} />
+          <text x={padL + (pw * t) / T} y={h - 10} textAnchor="middle" fontSize={22} fill={C.muted} style={num}>
+            {t === 60 ? '60 s' : t}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+};
+
+// ---------------------------------------------------------------- charts
+
+// Two thin bars per row on one shared axis: the pair is the comparison.
+const PairBars = ({
+  rows,
+  max,
+  ticks,
+  colors,
+  w,
+  labelW = 420,
+  fmt = (v: number) => String(v),
+}: {
+  rows: { label: string; sub?: string; a: number; b: number }[];
+  max: number;
+  ticks: number[];
+  colors: [string, string];
+  w: number;
+  labelW?: number;
+  fmt?: (v: number) => string;
+}) => {
+  const pw = w - labelW - 110;
+  const rowH = 104;
+  const H = rows.length * rowH;
+  return (
+    <svg width={w} height={H + 50} style={{ display: 'block', fontFamily: 'inherit' }}>
+      {ticks.map((t) => (
+        <g key={t}>
+          <line x1={labelW + (pw * t) / max} x2={labelW + (pw * t) / max} y1={0} y2={H} stroke={C.rule} strokeWidth={1} />
+          <text x={labelW + (pw * t) / max} y={H + 34} textAnchor="middle" fontSize={22} fill={C.muted} style={num}>
+            {t}
+          </text>
+        </g>
+      ))}
+      {rows.map((r, i) => (
+        <g key={r.label} transform={`translate(0 ${i * rowH})`}>
+          <text x={0} y={r.sub ? 44 : 60} fontSize={30} fontWeight={600} fill={C.ink}>
+            {r.label}
+          </text>
+          {r.sub && (
+            <text x={0} y={78} fontSize={23} fill={C.muted}>
+              {r.sub}
+            </text>
+          )}
+          <rect className="ae-growx" x={labelW} y={22} width={(pw * r.a) / max} height={26} fill={colors[0]} />
+          <text x={labelW + (pw * r.a) / max + 12} y={44} fontSize={28} fontWeight={700} fill={colors[0]} style={num}>
+            {fmt(r.a)}
+          </text>
+          <rect className="ae-growx" x={labelW} y={56} width={(pw * r.b) / max} height={26} fill={colors[1]} />
+          <text x={labelW + (pw * r.b) / max + 12} y={78} fontSize={28} fontWeight={700} fill={colors[1]} style={num}>
+            {fmt(r.b)}
+          </text>
+        </g>
+      ))}
+      <line x1={labelW} x2={labelW} y1={0} y2={H} stroke={C.ink} strokeWidth={1.5} />
+    </svg>
+  );
+};
+
+const HBar = ({ label, sub, v, max, color, w = 1000, labelW = 520 }: { label: string; sub?: string; v: number; max: number; color: string; w?: number; labelW?: number }) => (
+  <div style={{ display: 'flex', alignItems: 'center', height: 100, borderTop: `1px solid ${C.rule}` }}>
+    <div style={{ width: labelW }}>
+      <div style={{ fontSize: 32, fontWeight: 600 }}>{label}</div>
+      {sub && <div style={{ fontSize: 24, color: C.muted, marginTop: 2 }}>{sub}</div>}
+    </div>
+    <div className="ae-growx" style={{ width: Math.max(3, (w * v) / max), height: 30, background: color }} />
+    <div style={{ fontSize: 34, fontWeight: 700, color, marginLeft: 18, ...num }}>{nf(v)}</div>
+  </div>
+);
+
+// ---------------------------------------------------------------- opening
+
+const Cover: Page = () => (
+  <div style={{ ...fill, background: C.night, color: '#f6f1ff' }}>
+    <style>{CSS}</style>
+    <div style={{ position: 'absolute', right: 0, top: 0, width: 1440, height: 1080 }}>
+      <img src={realFrame} alt="" style={{ width: 1440, height: 1080, display: 'block', imageRendering: 'pixelated' }} />
+      <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(90deg, ${C.night} 0%, rgba(13,8,32,0.82) 26%, rgba(13,8,32,0) 60%)` }} />
+    </div>
+    <div style={{ position: 'absolute', left: 110, top: 190, width: 900 }}>
+      <div style={{ fontSize: 26, letterSpacing: '0.18em', color: '#f6a66a', fontWeight: 600 }}>CONTACTLESS SLEEP APNEA MONITORING</div>
+      <h1 style={{ fontFamily: serif, fontSize: 'var(--osd-size-hero)', lineHeight: 1.02, margin: '24px 0 30px', fontWeight: 700 }}>ApneaEye</h1>
+      <p style={{ fontSize: 44, lineHeight: 1.3, margin: 0, color: '#d9d2ea', maxWidth: 800 }}>Measuring breathing at the nose and the chest with one thermal camera</p>
+      <div style={{ marginTop: 120, fontSize: 34, fontWeight: 600 }}>Nipun Batra, IIT Gandhinagar</div>
+      <div style={{ marginTop: 14, fontSize: 26, lineHeight: 1.45, color: '#a69fbd', maxWidth: 820 }}>
+        with Ayush Shrivastava, Parv Thacker, Rishiraj Adhikary, Saksham Bhutani, Saurabh Mittal and Mayank Goel
+      </div>
+      <div style={{ marginTop: 10, fontSize: 26, color: '#a69fbd' }}>arXiv:2611.39743</div>
+    </div>
+  </div>
+);
+
+const Opening: Page = () => (
+  <Frame
+    part={0}
+    title="This is a patient during an overnight sleep study"
+    line="The wires belong to the hospital's sleep test. Our camera only records heat. Can that be enough to diagnose sleep apnea?"
+    src="Thermal video from the study, 256 × 192 pixels, shown at real speed"
+  >
+    <div style={{ display: 'flex', gap: 70, alignItems: 'center' }}>
+      <video src={realClip} autoPlay loop muted playsInline style={{ width: 920, height: 690, borderRadius: 'var(--osd-radius)', display: 'block', background: C.night }} />
+      <div style={{ width: 700 }}>
+        <Point n="1" nw={60} title="A thermal camera at the foot of the bed">
+          Small, off the shelf, and it needs no light.
+        </Point>
+        <Point n="2" nw={60} title="Nothing attached for us">
+          Every sensor you can see is there for the reference test.
+        </Point>
+        <div style={{ borderTop: `1px solid ${C.rule}` }} />
+      </div>
+    </div>
+  </Frame>
+);
+
+const RoadRow = ({ n, title, text }: { n: number; title: string; text: string }) => (
+  <div style={{ display: 'flex', alignItems: 'baseline', gap: 40, padding: '24px 0', borderTop: `1px solid ${C.rule}` }}>
+    <div style={{ fontFamily: serif, fontSize: 56, fontWeight: 700, color: 'var(--osd-accent)', width: 70 }}>{n}</div>
+    <div style={{ fontSize: 42, fontWeight: 700, width: 520 }}>{title}</div>
+    <div style={{ fontSize: 32, color: C.soft }}>{text}</div>
+  </div>
+);
+
+const Roadmap: Page = () => (
+  <Frame part={0} title="The plan for the next 40 minutes">
+    <div>
+      <Steps>
+        <Step>
+          <RoadRow n={1} title="The problem" text="What sleep apnea is and how a sleep lab scores it" />
+        </Step>
+        <Step>
+          <RoadRow n={2} title="Breath as heat" text="Why a thermal camera can see someone breathe" />
+        </Step>
+        <Step>
+          <RoadRow n={3} title="The data" text="261 nights we recorded at AIIMS New Delhi" />
+        </Step>
+        <Step>
+          <RoadRow n={4} title="From video to events" text="How pixels become a count of breathing events" />
+        </Step>
+        <Step>
+          <RoadRow n={5} title="How well it works" text="Against sleep physicians, and against the wired sensors" />
+        </Step>
+      </Steps>
+      <div style={{ borderTop: `1px solid ${C.rule}` }} />
+    </div>
+  </Frame>
+);
+
+// ---------------------------------------------------------------- part 1: the problem
+
+const S1: Page = () => (
+  <SectionPage n={1} goal="Why do most people with sleep apnea never get a diagnosis?" how="I will start with the condition itself, then the test, then what the contactless systems built so far cannot sense." />
+);
+
+const Definition: Page = () => (
+  <Frame part={1} title="In sleep apnea, breathing keeps stopping during sleep" src="Definitions: American Academy of Sleep Medicine (AASM). Cohort figures: Table 3 of the paper.">
+    <div>
+      <Steps>
+        <Step>
+          <Point n="10 s" title="A pause counts once it lasts ten seconds" color="var(--osd-accent)">
+            Breathing either stops (an apnea) or turns shallow (a hypopnea).
+          </Point>
+        </Step>
+        <Step>
+          <Point n="29 / hour" title="That was the average in our patients">
+            One pause every two minutes, all night. The worst night we recorded had 113 an hour.
+          </Point>
+        </Step>
+        <Step>
+          <Point n="80%" title="Most people who have it have not been diagnosed">
+            It is linked to cardiovascular, metabolic and cognitive problems.
+          </Point>
+        </Step>
+      </Steps>
+      <div style={{ borderTop: `1px solid ${C.rule}` }} />
+    </div>
+  </Frame>
+);
+
+const Burden: Page = () => (
+  <Frame
+    part={1}
+    title="Close to a billion adults have it"
+    line="These are 2019 estimates for obstructive sleep apnea, the common form. Finding these people is limited by the test."
+    src="Benjafield et al., Lancet Respiratory Medicine, 2019"
+  >
+    <div style={{ display: 'flex', gap: 110, alignItems: 'flex-end' }}>
+      <Stat n="936 million" label="adults with obstructive sleep apnea worldwide" color="var(--osd-accent)" size={130} w={820} />
+      <Stat n="425 million" label="of them have moderate or severe disease" size={96} w={640} />
+    </div>
+    <div style={{ marginTop: 90, width: 1700 }}>
+      <div style={{ display: 'flex', height: 40 }}>
+        <div className="ae-growx" style={{ width: (1700 * 425) / 936, background: 'var(--osd-accent)' }} />
+        <div style={{ flex: 1, background: C.rule }} />
+      </div>
+      <div style={{ display: 'flex', fontSize: 26, marginTop: 12, color: C.soft }}>
+        <div style={{ width: (1700 * 425) / 936 }}>moderate or severe: 45%</div>
+        <div>mild</div>
+      </div>
+    </div>
+  </Frame>
+);
+
+const PSGPage: Page = () => (
+  <Frame
+    part={1}
+    title="The standard test is a night in a sleep lab, wired to sensors"
+    line="This is polysomnography, or PSG. It needs a lab bed and a trained technician, and the patient has to fall asleep like this."
+    src="Photos from the sleep lab at AIIMS New Delhi, used in the paper with consent"
+  >
+    <div style={{ display: 'flex', gap: 40, justifyContent: 'center' }}>
+      <Photo src={psgPatient} w={700} h={700} />
+      <Photo src={psgKit} w={735} h={700} />
+    </div>
+  </Frame>
+);
+
+const India: Page = () => (
+  <Frame
+    part={1}
+    title="In India the two numbers are nowhere near each other"
+    line="Divide one by the other and you get about 400,000 adults for each bed. Testing has to leave the lab."
+    src="Both figures as cited in the paper (Garg et al., 2026)"
+  >
+    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 80 }}>
+      <Stat n="100,000,000" label="adults in India estimated to have obstructive sleep apnea" color="var(--osd-accent)" size={150} w={1050} />
+      <Stat n="250" label="dedicated sleep lab beds in the country" size={150} w={520} />
+    </div>
+  </Frame>
+);
+
+const SigRow = ({ color, name, sensor, what }: { color: string; name: string; sensor: string; what?: string }) => (
+  <div style={{ display: 'flex', gap: 28, padding: '24px 0', borderTop: `1px solid ${C.rule}` }}>
+    <div style={{ width: 10, borderRadius: 2, background: color, flexShrink: 0 }} />
+    <div>
+      <div style={{ fontSize: 40, fontWeight: 700, color, lineHeight: 1.2 }}>{name}</div>
+      {what && <div style={{ fontSize: 30, lineHeight: 1.4, color: C.soft, marginTop: 6 }}>{what}</div>}
+      <div style={{ fontSize: 25, color: C.muted, marginTop: 6 }}>{sensor}</div>
+    </div>
+  </div>
+);
+
+const ThreeSignals: Page = () => (
+  <Frame part={1} title="Three of those sensors decide whether a breath was missed" src="AASM scoring manual. Photo: AIIMS New Delhi.">
+    <div style={{ display: 'flex', gap: 80, alignItems: 'center' }}>
+      <Photo src={psgPatient} w={680} h={680} />
+      <div style={{ width: 900 }}>
+        <Steps>
+          <Step>
+            <SigRow color={C.nasal} name="Airflow at the nose" what="Is air moving in and out?" sensor="Thermistor and pressure cannula under the nose" />
+          </Step>
+          <Step>
+            <SigRow color={C.chest} name="Effort of the chest and belly" what="Is the body trying to breathe?" sensor="Two elastic belts" />
+          </Step>
+          <Step>
+            <SigRow color={C.spo2} name="Blood oxygen" what="Did oxygen fall afterwards?" sensor="Clip on a finger" />
+          </Step>
+        </Steps>
+        <div style={{ borderTop: `1px solid ${C.rule}` }} />
+      </div>
+    </div>
+  </Frame>
+);
+
+const RealOA: Page = () => (
+  <Frame
+    part={1}
+    title="Obstructive apnea: no airflow, but the chest keeps working"
+    line="Cover the top trace and look at the middle one. You would say this person is breathing normally. The airway is blocked."
+    src="Sleep-lab recording from our dataset · Figure 1a of the paper"
+  >
+    <div style={{ display: 'flex', gap: 60, alignItems: 'center' }}>
+      <Fig src={eventOA} w={900} h={700} />
+      <div style={{ width: 740 }}>
+        <Steps>
+          <Step>
+            <SigRow color={C.nasal} name="Airflow stops" what="For about 20 seconds almost nothing moves at the nose." sensor="top trace" />
+          </Step>
+          <Step>
+            <SigRow color={C.chest} name="Effort carries on" what="The belts show the chest pulling as hard as before." sensor="middle trace" />
+          </Step>
+          <Step>
+            <SigRow color={C.spo2} name="Oxygen falls, late" what="From 97% to 86%, well after the event began." sensor="bottom trace" />
+          </Step>
+        </Steps>
+        <div style={{ borderTop: `1px solid ${C.rule}` }} />
+      </div>
+    </div>
+  </Frame>
+);
+
+const RealHyp: Page = () => (
+  <Frame
+    part={1}
+    title="A hypopnea is subtler: airflow drops and oxygen dips a little"
+    line="Hypopneas were 61% of the events in our data. Chest effort gives no hint of this one either."
+    src="Sleep-lab recording from our dataset · Figure 1b of the paper. 27,726 of 45,256 events were hypopneas."
+  >
+    <div style={{ display: 'flex', gap: 60, alignItems: 'center' }}>
+      <Fig src={eventHyp} w={915} h={700} />
+      <div style={{ width: 720 }}>
+        <SigRow color={C.nasal} name="Airflow falls by 30% or more" what="It has to stay down for at least ten seconds." sensor="top trace" />
+        <SigRow color={C.chest} name="Effort is unchanged" sensor="middle trace" />
+        <SigRow color={C.spo2} name="Oxygen drops by 3% or more" what="This is the part of the definition a camera cannot see." sensor="bottom trace" />
+        <div style={{ borderTop: `1px solid ${C.rule}` }} />
+      </div>
+    </div>
+  </Frame>
+);
+
+const TD = ({ children, w, color, bold }: { children?: ReactNode; w: number; color?: string; bold?: boolean }) => (
+  <div style={{ width: w, color, fontWeight: bold ? 700 : undefined }}>{children}</div>
+);
+
+const RuleRow = ({ name, flow, effort, oxy, head }: { name: string; flow: string; effort: string; oxy: string; head?: boolean }) => (
+  <div
+    style={{
+      display: 'flex',
+      alignItems: 'center',
+      minHeight: head ? 70 : 118,
+      borderBottom: `${head ? 2 : 1}px solid ${head ? C.ink : C.rule}`,
+      fontSize: head ? 26 : 32,
+      fontWeight: head ? 700 : 400,
+      lineHeight: 1.3,
+    }}
+  >
+    <TD w={380} bold>
+      {name}
+    </TD>
+    <TD w={470} color={head ? C.nasal : undefined}>
+      {flow}
+    </TD>
+    <TD w={430} color={head ? C.chest : undefined}>
+      {effort}
+    </TD>
+    <TD w={420} color={head ? C.spo2 : undefined}>
+      {oxy}
+    </TD>
+  </div>
+);
+
+const Rules: Page = () => (
+  <Frame
+    part={1}
+    title="The scoring rules fit in one table"
+    line="Read down the effort column. Without airflow, the first two rows look the same as normal breathing."
+    src="AASM scoring rules, summarised from Table 1 of the paper. Every event must last at least 10 seconds."
+  >
+    <div style={{ width: 1700 }}>
+      <Steps>
+        <RuleRow head name="Event" flow="Airflow at the nose" effort="Chest and belly effort" oxy="Blood oxygen" />
+        <Step>
+          <RuleRow name="Obstructive apnea" flow="falls by 90% or more" effort="continues" oxy="not part of the rule" />
+        </Step>
+        <Step>
+          <RuleRow name="Hypopnea" flow="falls by 30% or more" effort="continues" oxy="drops by 3%, or the sleeper is roused" />
+        </Step>
+        <Step>
+          <RuleRow name="Central apnea" flow="falls by 90% or more" effort="stops as well" oxy="not part of the rule" />
+        </Step>
+      </Steps>
+    </div>
+  </Frame>
+);
+
+const SevBand = ({ i, name, range, n }: { i: number; name: string; range: string; n: number }) => (
+  <div style={{ width: 413 }}>
+    <div className="ae-growx" style={{ height: 70, background: SEV[i], animationDelay: `${i * 0.2}s` }} />
+    <div style={{ fontSize: 40, fontWeight: 700, marginTop: 20 }}>{name}</div>
+    <div style={{ fontSize: 30, color: C.soft, marginTop: 4, ...num }}>{range} events an hour</div>
+    <div style={{ fontSize: 26, color: C.muted, marginTop: 14, ...num }}>{n} of our 261 patients</div>
+  </div>
+);
+
+const AHI: Page = () => (
+  <Frame
+    part={1}
+    title="The diagnosis comes down to one number"
+    line="Doctors treat by band. An index of 60 and an index of 80 lead to the same decision, so I will keep coming back to bands."
+    src="Severity bands: AASM. Patient counts: Table 3 of the paper."
+  >
+    <div style={{ fontFamily: serif, fontSize: 70, fontWeight: 700, lineHeight: 1.2 }}>
+      <span style={{ color: 'var(--osd-accent)' }}>Apnea-hypopnea index</span> <span style={{ color: C.muted }}>=</span> events <span style={{ color: C.muted }}>÷</span> hours asleep
+    </div>
+    <div style={{ display: 'flex', gap: 16, marginTop: 80 }}>
+      <SevBand i={0} name="Normal" range="under 5" n={31} />
+      <SevBand i={1} name="Mild" range="5 to 15" n={69} />
+      <SevBand i={2} name="Moderate" range="15 to 30" n={63} />
+      <SevBand i={3} name="Severe" range="30 or more" n={98} />
+    </div>
+  </Frame>
+);
+
+const Mark = ({ v }: { v: 'yes' | 'no' | 'some' }) => (
+  <div style={{ width: 300, display: 'flex', justifyContent: 'center' }}>
+    <svg width={36} height={36} viewBox="0 0 36 36">
+      {v === 'yes' && <circle cx={18} cy={18} r={11} fill={C.ink} />}
+      {v === 'no' && <circle cx={18} cy={18} r={10} fill="none" stroke={C.rule} strokeWidth={2.5} />}
+      {v === 'some' && (
+        <>
+          <circle cx={18} cy={18} r={10} fill="none" stroke={C.muted} strokeWidth={2.5} />
+          <path d="M18 7 A11 11 0 0 1 18 29 Z" fill={C.muted} />
+        </>
+      )}
+    </svg>
+  </div>
+);
+
+const MRow = ({ name, eg, a, e, c, hi }: { name: string; eg?: string; a: 'yes' | 'no'; e: 'yes' | 'no'; c: 'yes' | 'no' | 'some'; hi?: boolean }) => (
+  <div
+    style={{
+      display: 'flex',
+      alignItems: 'center',
+      height: 62,
+      borderBottom: `1px solid ${C.rule}`,
+      background: hi ? C.white : 'transparent',
+      fontSize: 30,
+      fontWeight: hi ? 700 : 400,
+      color: hi ? C.cam : C.ink,
+    }}
+  >
+    <div style={{ width: 760, paddingLeft: 16 }}>
+      {name}
+      {eg && <span style={{ color: C.muted, fontSize: 24, fontWeight: 400 }}> · {eg}</span>}
+    </div>
+    <Mark v={a} />
+    <Mark v={e} />
+    <Mark v={c} />
+  </div>
+);
+
+const Modalities: Page = () => (
+  <Frame
+    part={1}
+    title="Contactless systems so far sense only movement"
+    line="The ApneaApp authors wrote in 2015 that an obstructive event may barely show in chest movement but would show at the nose."
+    src="Table 2 of the paper. Filled circle: measured. Half circle: depends on where the sensor is placed."
+  >
+    <div style={{ width: 1680 }}>
+      <div style={{ display: 'flex', height: 58, alignItems: 'center', fontSize: 25, fontWeight: 700, borderBottom: `2px solid ${C.ink}` }}>
+        <div style={{ width: 760, paddingLeft: 16 }}>Method</div>
+        <div style={{ width: 300, textAlign: 'center', color: C.nasal }}>Airflow at the nose</div>
+        <div style={{ width: 300, textAlign: 'center', color: C.chest }}>Breathing effort</div>
+        <div style={{ width: 300, textAlign: 'center' }}>Nothing on the body</div>
+      </div>
+      <Steps>
+        <MRow name="Sleep lab test (PSG)" a="yes" e="yes" c="no" />
+        <MRow name="Home sleep test kit" a="yes" e="yes" c="no" />
+        <MRow name="Smartwatch" eg="heart rate, oxygen, movement" a="no" e="no" c="no" />
+        <MRow name="Accelerometer" eg="worn, or under the mattress" a="no" e="yes" c="some" />
+        <MRow name="Wi-Fi sensing" a="no" e="yes" c="yes" />
+        <MRow name="Sonar and other acoustic sensing" eg="ApneaApp" a="no" e="yes" c="yes" />
+        <MRow name="Near-infrared camera" a="no" e="yes" c="yes" />
+        <Step>
+          <MRow name="Thermal camera" eg="this work" a="yes" e="yes" c="yes" hi />
+        </Step>
+      </Steps>
+    </div>
+  </Frame>
+);
+
+const Gap: Page = () => (
+  <div style={{ ...fill, background: C.night, color: '#f6f1ff' }}>
+    <style>{CSS}</style>
+    <div style={{ position: 'absolute', left: 110, right: 110, top: 280 }}>
+      <div style={{ fontSize: 26, letterSpacing: '0.18em', color: '#f6a66a', fontWeight: 600 }}>THE QUESTION WE SET OUT TO ANSWER</div>
+      <p style={{ fontFamily: serif, fontSize: 96, lineHeight: 1.14, fontWeight: 700, margin: '30px 0 0', maxWidth: 1560 }}>
+        Can we measure airflow at the nose without touching the person?
+      </p>
+      <p style={{ fontSize: 38, lineHeight: 1.4, color: '#b9b2cf', marginTop: 56, maxWidth: 1250 }}>
+        With airflow and effort together, a contactless system could score a night the way a physician does.
+      </p>
+    </div>
+    <PageNo light />
+  </div>
+);
+
+// ---------------------------------------------------------------- part 2: breath as heat
+
+const S2: Page = () => (
+  <SectionPage n={2} goal="How can a camera see air move?" how="It cannot. What it sees is the nostrils changing temperature as air passes, and the chest moving." />
+);
+
+const InhaleExhalePage: Page = () => (
+  <Frame
+    part={2}
+    title="Breathing in cools the nostrils. Breathing out warms them."
+    line="Room air is cooler than the body and air from the lungs is warmer, so the nostrils swing between the two."
+    src="Thermal images · Figure 5 of the paper"
+  >
+    <div style={{ display: 'flex', justifyContent: 'center' }}>
+      <Fig src={inhaleExhale} w={1500} h={700} pad={0} />
+    </div>
+  </Frame>
+);
+
+const sTop6: Series = { y: real.top6sig, color: C.nasal, label: 'nose' };
+const sChest: Series = { y: real.chestsig, color: C.chest, label: 'chest' };
+
+const RealSignal: Page = () => (
+  <Frame
+    part={2}
+    title="Here is that swing in a patient, read from six pixels"
+    line={`This is one minute from the clip you saw at the start. Count the peaks: ${real.rate.nose.toFixed(0)} breaths a minute.`}
+    src="Our processing of one study recording: mean of six pixels at the nose, band-passed at 0.1 to 0.7 Hz. Brightness is in camera units."
+  >
+    <div style={{ display: 'flex', gap: 60, alignItems: 'center' }}>
+      <div>
+        <RealFrame w={760} nose />
+        <Cap>The small blue box sits at the nostrils</Cap>
+      </div>
+      <div>
+        <div style={{ fontSize: 30, fontWeight: 700, color: C.nasal }}>Brightness at the nostrils</div>
+        <Plot w={880} h={420} series={[sTop6]} />
+        <div style={{ display: 'flex', justifyContent: 'space-between', width: 850, fontSize: 25, color: C.muted, marginTop: 8 }}>
+          <span>one minute, a breath about every 3 seconds</span>
+        </div>
+      </div>
+    </div>
+  </Frame>
+);
+
+const OneCamera: Page = () => (
+  <Frame
+    part={2}
+    title="The same frame also shows the chest"
+    line="So one camera gives two of the three signals a physician scores with. Blood oxygen is the one it cannot see."
+    src="Left: the setup, Figure 2a of the paper. Right: a frame from a study recording."
+  >
+    <div style={{ display: 'flex', gap: 50, alignItems: 'flex-start', justifyContent: 'center' }}>
+      <div>
+        <Photo src={bedside} w={860} h={560} />
+        <Cap>The camera on a stand at the foot of the bed</Cap>
+      </div>
+      <div>
+        <RealFrame w={747} nose chest />
+        <div style={{ display: 'flex', gap: 34, marginTop: 14 }}>
+          <Key color="#6fa8ff" label="nostrils: airflow" />
+          <Key color="#f08a52" label="chest: effort" />
+        </div>
+      </div>
+    </div>
+  </Frame>
+);
+
+const SpecRow = ({ k, v }: { k: string; v: string }) => (
+  <div style={{ display: 'flex', alignItems: 'baseline', padding: '20px 0', borderTop: `1px solid ${C.rule}` }}>
+    <div style={{ width: 300, fontSize: 29, color: C.soft }}>{k}</div>
+    <div style={{ fontFamily: serif, fontSize: 46, fontWeight: 700, ...num }}>{v}</div>
+  </div>
+);
+
+const CameraPage: Page = () => (
+  <Frame
+    part={2}
+    title="The camera is a low-resolution, off-the-shelf part"
+    line="It records heat given off by the body, so a dark bedroom is fine. What you see on the left is every pixel it has."
+    src="Topdon TC001 long-wave infrared camera with a Raspberry Pi 5 · Section 4.1.2 of the paper"
+  >
+    <div style={{ display: 'flex', gap: 80, alignItems: 'center' }}>
+      <div>
+        <RealFrame w={840} />
+        <Cap>One full frame from a study night</Cap>
+      </div>
+      <div style={{ width: 760 }}>
+        <SpecRow k="Resolution" v="256 × 192 pixels" />
+        <SpecRow k="Frame rate" v="25 per second" />
+        <SpecRow k="Sensitivity" v="under 0.04 °C" />
+        <SpecRow k="Wavelength" v="8 to 14 µm" />
+        <SpecRow k="Field of view" v="56° × 42°" />
+        <div style={{ borderTop: `1px solid ${C.rule}` }} />
+      </div>
+    </div>
+  </Frame>
+);
+
+// ---------------------------------------------------------------- part 3: the data
+
+const S3: Page = () => (
+  <SectionPage n={3} goal="What did we record to test this?" how="A year of nights at the AIIMS sleep lab. Each patient had the full sleep study, and our camera ran alongside it." />
+);
+
+const LabPage: Page = () => (
+  <Frame
+    part={3}
+    title="Every night was recorded twice: the hospital's way and ours"
+    line="Sleep physicians scored each night from the wired sensors, following AASM rules, and a senior physician reviewed it. That scoring is our reference."
+    src="Sleep lab at AIIMS New Delhi, September 2025 to September 2026 · Figure 6 of the paper"
+  >
+    <div style={{ display: 'flex', justifyContent: 'center' }}>
+      <Fig src={labSetup} w={1700} h={640} pad={8} />
+    </div>
+  </Frame>
+);
+
+const Excl = ({ n, label }: { n: number; label: string }) => (
+  <div style={{ display: 'flex', alignItems: 'baseline', gap: 24, padding: '16px 0', borderTop: `1px solid ${C.rule}`, width: 1700 }}>
+    <div style={{ fontFamily: serif, fontSize: 50, fontWeight: 700, width: 90, textAlign: 'right', ...num }}>{n}</div>
+    <div style={{ fontSize: 32, color: C.soft }}>{label}</div>
+  </div>
+);
+
+const Funnel: Page = () => (
+  <Frame
+    part={3}
+    title="316 people enrolled. We kept 261 nights."
+    line="The biggest loss is nights where the face was mostly out of view. A home version would have to warn the user about that."
+    src="Section 4.1.4 of the paper"
+  >
+    <div style={{ display: 'flex', height: 54, width: 1700 }}>
+      <div className="ae-growx" style={{ width: (1700 * 261) / 316, background: C.cam }} />
+      <div style={{ flex: 1, background: C.rule }} />
+    </div>
+    <div style={{ display: 'flex', width: 1700, fontSize: 30, marginTop: 14, marginBottom: 50 }}>
+      <div style={{ width: (1700 * 261) / 316, fontWeight: 700, color: C.cam }}>261 kept</div>
+      <div style={{ color: C.soft }}>55 left out</div>
+    </div>
+    <Steps>
+      <Step>
+        <Excl n={23} label="the face was in view for under 30% of the night" />
+      </Step>
+      <Step>
+        <Excl n={15} label="the thermal recording had a problem" />
+      </Step>
+      <Step>
+        <Excl n={11} label="the patient wore a CPAP mask" />
+      </Step>
+      <Step>
+        <Excl n={6} label="the patient slept for under 2 hours" />
+      </Step>
+    </Steps>
+  </Frame>
+);
+
+const DataNumbers: Page = () => (
+  <Frame
+    part={3}
+    title="What we ended up with"
+    line="These are people referred to a sleep clinic, so most of them have apnea: 230 of the 261 have an index of 5 or more."
+    src="Table 3 of the paper"
+  >
+    <div style={{ display: 'flex', gap: 110, alignItems: 'center' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 46 }}>
+        <Stat n="261" label="nights, one per patient" color={C.cam} size={130} w={700} />
+        <Stat n="2,006.8 hours" label="of thermal video with the sleep study alongside" size={84} w={700} />
+        <Stat n="45,256" label="breathing events scored by physicians" size={84} w={700} />
+      </div>
+      <div style={{ width: 800 }}>
+        <SpecRow k="Men / women" v="138 / 123" />
+        <SpecRow k="Age" v="18 to 76, mean 45" />
+        <SpecRow k="Weight" v="46 to 105 kg, mean 75" />
+        <SpecRow k="Night length" v="3.8 to 9.8 h, mean 7.7" />
+        <SpecRow k="Index (AHI)" v="0.3 to 113, median 22" />
+        <div style={{ borderTop: `1px solid ${C.rule}` }} />
+      </div>
+    </div>
+  </Frame>
+);
+
+const EventMix: Page = () => (
+  <Frame
+    part={3}
+    title="Almost every event is a hypopnea or an obstructive apnea"
+    line="Central apneas are rare in this group: 525 in a year of nights. I will come back to that when we get to limits."
+    src="Table 3 of the paper"
+  >
+    <div>
+      <HBar label="Hypopnea" sub="airflow reduced" v={D.events.hypopnea} max={D.events.hypopnea} color={C.nasal} />
+      <HBar label="Obstructive apnea" sub="airflow stops, effort continues" v={D.events.obstructive} max={D.events.hypopnea} color={C.chest} />
+      <HBar label="Mixed apnea" v={D.events.mixed} max={D.events.hypopnea} color={C.muted} />
+      <HBar label="Central apnea" sub="airflow and effort both stop" v={D.events.central} max={D.events.hypopnea} color={C.muted} />
+      <div style={{ borderTop: `1px solid ${C.rule}` }} />
+    </div>
+  </Frame>
+);
+
+const ScalePage: Page = () => (
+  <Frame
+    part={3}
+    title="Seven times more patients than the closest earlier studies"
+    line="Real patients turn over and pull up blankets, and they have events that no volunteer can act out."
+    src="ApneaApp: Nandakumar et al., 2015. Thermal and near-infrared cameras: Scebba et al., 2020."
+  >
+    <div>
+      <HBar label="ApneaEye" sub="clinic patients, real overnight sleep" v={261} max={261} color={C.cam} w={900} labelW={640} />
+      <HBar label="ApneaApp, phone sonar" sub="clinic patients, chest movement only" v={37} max={261} color={C.muted} w={900} labelW={640} />
+      <HBar label="Thermal + near-infrared cameras" sub="healthy volunteers simulating apneas" v={30} max={261} color={C.muted} w={900} labelW={640} />
+      <div style={{ borderTop: `1px solid ${C.rule}` }} />
+    </div>
+  </Frame>
+);
+
+// ---------------------------------------------------------------- part 4: from video to events
+
+const S4: Page = () => (
+  <SectionPage n={4} goal="How does a night of video become an apnea count?" how="Find the nose and the chest, read a signal from each, mark events second by second, and count." />
+);
+
+const PipeRow = ({ k, title, text }: { k: string; title: string; text: string }) => (
+  <div style={{ display: 'flex', gap: 30, padding: '22px 0', borderTop: `1px solid ${C.rule}`, alignItems: 'baseline' }}>
+    <div style={{ fontFamily: serif, fontSize: 44, fontWeight: 700, color: 'var(--osd-accent)', width: 50 }}>{k}</div>
+    <div>
+      <div style={{ fontSize: 36, fontWeight: 700 }}>{title}</div>
+      <div style={{ fontSize: 28, lineHeight: 1.4, color: C.soft, marginTop: 4 }}>{text}</div>
+    </div>
+  </div>
+);
+
+const PipelinePage: Page = () => (
+  <Frame part={4} title="The whole system on one page" src="System figure prepared for the paper. The signals drawn inside it are illustrative.">
+    <div style={{ display: 'flex', gap: 70, alignItems: 'center' }}>
+      <Fig src={archFull} w={800} h={712} pad={14} />
+      <div style={{ width: 830 }}>
+        <Steps>
+          <Step>
+            <PipeRow k="a" title="Find the nose and the chest" text="Two detectors, one inside the other" />
+          </Step>
+          <Step>
+            <PipeRow k="b" title="Read three signals" text="Two from the nostrils, one from the chest" />
+          </Step>
+          <Step>
+            <PipeRow k="c" title="Mark events, then type them" text="A probability for every second, then apnea or hypopnea" />
+          </Step>
+          <Step>
+            <PipeRow k="d" title="Count over the night" text="Events per hour of sleep, and a severity band" />
+          </Step>
+        </Steps>
+        <div style={{ borderTop: `1px solid ${C.rule}` }} />
+      </div>
+    </div>
+  </Frame>
+);
+
+const TinyPage: Page = () => (
+  <Frame
+    part={4}
+    title="The first difficulty: the nostrils are about 9 by 6 pixels"
+    line="That is 54 pixels, and only about 12 of them are nostril. The rest is skin, edges, and here the tube of the hospital's own sensor."
+    src="A real frame and its real pixels. Average box size and nostril pixel count: Sections 4.2.2 and 5.4 of the paper."
+  >
+    <div style={{ display: 'flex', alignItems: 'center', gap: 60, justifyContent: 'center' }}>
+      <div>
+        <RealFrame w={780} nose />
+        <Cap>The full frame, 256 × 192 pixels, with the nostril box</Cap>
+      </div>
+      <div className="ae-fade">
+        <NoseCrop w={860} grid />
+        <Cap>The same box enlarged. Each square is one pixel.</Cap>
+      </div>
+    </div>
+  </Frame>
+);
+
+const Cell = ({ children, w, bold, color, align = 'right' }: { children?: ReactNode; w: number; bold?: boolean; color?: string; align?: 'left' | 'right' | 'center' }) => (
+  <div style={{ width: w, textAlign: align, fontWeight: bold ? 700 : undefined, color, ...num }}>{children}</div>
+);
+
+const DetRow = ({ name, p, r, m, head }: { name: string; p: string; r: string; m: string; head?: boolean }) => (
+  <div style={{ display: 'flex', alignItems: 'center', height: head ? 56 : 84, borderBottom: `${head ? 2 : 1}px solid ${head ? C.ink : C.rule}`, fontSize: head ? 24 : 34, fontWeight: head ? 700 : 400 }}>
+    <Cell w={330} align="left" bold>
+      {name}
+    </Cell>
+    <Cell w={170}>{p}</Cell>
+    <Cell w={170}>{r}</Cell>
+    <Cell w={170}>{m}</Cell>
+  </div>
+);
+
+const TwoStage: Page = () => (
+  <Frame
+    part={4}
+    title="Find the face first, then look for the nostrils inside it"
+    line="We run it once a second and take the median of 11 detections, so the box holds still. If the nose is lost for over 2 seconds, we say so."
+    src="RT-DETR-L, trained on 20 separate pilot participants, four-fold cross-validation · Table 7 and Section 4.2.1 of the paper"
+  >
+    <div style={{ display: 'flex', gap: 70, alignItems: 'center' }}>
+      <Fig src={archA} w={790} h={700} pad={14} />
+      <div style={{ width: 840 }}>
+        <div style={{ fontSize: 30, color: C.soft, lineHeight: 1.4, marginBottom: 30 }}>
+          A tiny target is easier to find in a crop where it is bigger. The crop is a square 1.6 times the size of the face.
+        </div>
+        <DetRow head name="How well it finds them" p="Precision" r="Recall" m="mAP" />
+        <DetRow name="Nostrils" p="0.873" r="0.803" m="0.813" />
+        <DetRow name="Chest" p="0.898" r="0.879" m="0.909" />
+      </div>
+    </div>
+  </Frame>
+);
+
+const IouGrid = ({ dx, dy, label, iou, frac }: { dx: number; dy: number; label: string; iou: string; frac: string }) => {
+  const c = 40;
+  const lines: ReactNode[] = [];
+  for (let i = 0; i <= 12; i++) lines.push(<line key={`v${i}`} x1={i * c} x2={i * c} y1={0} y2={9 * c} stroke={C.rule} strokeWidth={1} />);
+  for (let j = 0; j <= 9; j++) lines.push(<line key={`h${j}`} x1={0} x2={12 * c} y1={j * c} y2={j * c} stroke={C.rule} strokeWidth={1} />);
+  return (
+    <div style={{ width: 480 }}>
+      <svg width={481} height={361}>
+        {lines}
+        <rect x={(1 + dx) * c} y={(1 + dy) * c} width={(9 - dx) * c} height={(6 - dy) * c} fill={C.nasal} opacity={0.16} />
+        <rect x={c} y={c} width={9 * c} height={6 * c} fill="none" stroke={C.nasal} strokeWidth={3} />
+        <rect className="ae-fade" x={(1 + dx) * c} y={(1 + dy) * c} width={9 * c} height={6 * c} fill="none" stroke={C.chest} strokeWidth={3} strokeDasharray="10 7" />
+      </svg>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 20, marginTop: 14 }}>
+        <div style={{ fontFamily: serif, fontSize: 68, fontWeight: 700, ...num }}>{iou}</div>
+        <div style={{ fontSize: 26, color: C.muted, ...num }}>{frac} pixels</div>
+      </div>
+      <div style={{ fontSize: 29, color: C.soft }}>{label}</div>
+    </div>
+  );
+};
+
+const IouPage: Page = () => (
+  <Frame
+    part={4}
+    title="On a box this small, being one pixel off costs a lot"
+    line="The usual pass mark for a detector is an overlap of 0.5. For the nostril box we use 0.25, and say so."
+    src="Overlap is intersection over union. A 9 × 6 box on a pixel grid · Appendix B of the paper"
+  >
+    <div style={{ display: 'flex', gap: 34, marginBottom: 20 }}>
+      <Key color={C.nasal} label="true box" />
+      <Key color={C.chest} label="detected box" dashed />
+    </div>
+    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+      <Steps>
+        <Step>
+          <IouGrid dx={1} dy={0} label="1 pixel sideways" iou="0.80" frac="48 / 60" />
+        </Step>
+        <Step>
+          <IouGrid dx={1} dy={1} label="1 pixel diagonally" iou="0.59" frac="40 / 68" />
+        </Step>
+        <Step>
+          <IouGrid dx={2} dy={2} label="2 pixels diagonally" iou="0.35" frac="28 / 80" />
+        </Step>
+      </Steps>
+    </div>
+  </Frame>
+);
+
+const sBox: Series = { y: real.boxsig, color: C.ink, label: 'box', width: 2.5 };
+const boxPct = Math.round(100 * real.ratio.box);
+
+const Top6: Page = () => (
+  <Frame
+    part={4}
+    title="Signal 1a: keep the six pixels that breathe the most"
+    line={`In this minute, averaging all 54 pixels leaves ${boxPct}% of the swing. Neighbouring pixels move in opposite directions and cancel.`}
+    src="Our processing of one study recording, following Section 4.2.2. In this patient the strongest pixels lie along the sensor tube under the nose."
+  >
+    <div style={{ display: 'flex', gap: 60, alignItems: 'center' }}>
+      <div>
+        <NoseCrop w={800} src={realRms} top6 />
+        <Cap w={800}>How strongly each pixel varies at breathing rates (0.1 to 0.7 Hz). White squares: the six strongest.</Cap>
+      </div>
+      <div>
+        <div style={{ display: 'flex', gap: 34 }}>
+          <Key color={C.nasal} label="mean of the six pixels" />
+          <Key color={C.ink} label="mean of the whole 9 × 6 box" />
+        </div>
+        <Plot w={840} h={470} series={[sTop6, sBox]} />
+      </div>
+    </div>
+  </Frame>
+);
+
+const Readout: Page = () => (
+  <Frame
+    part={4}
+    title="Signal 1b: a small network learns how big each breath is"
+    line="Its teacher is the nasal pressure sensor from the sleep study. We need that sensor to train, and never when the system runs."
+    src="Section 4.2.2 of the paper. Each night is read by a network that never saw that patient. Figure: illustrative signals."
+  >
+    <div style={{ display: 'flex', gap: 80, alignItems: 'center' }}>
+      <Fig src={archB} w={420} h={712} pad={12} />
+      <div style={{ width: 1180 }}>
+        <Steps>
+          <Step>
+            <Point n="in" nw={130} title="A 32 × 32 patch around the nostrils, five times a second">
+              Two channels: how each pixel is changing, and what the patch looks like on average.
+            </Point>
+          </Step>
+          <Step>
+            <Point n="net" nw={130} title="Look at each frame, then across 6 seconds either side">
+              A small convolutional encoder, then dilated convolutions over time.
+            </Point>
+          </Step>
+          <Step>
+            <Point n="out" nw={130} title="The size of each breath, against that person's usual breath" color={C.nasal}>
+              A drop in this number is what an apnea or hypopnea looks like.
+            </Point>
+          </Step>
+        </Steps>
+        <div style={{ borderTop: `1px solid ${C.rule}` }} />
+      </div>
+    </div>
+  </Frame>
+);
+
+const ChestPage: Page = () => (
+  <Frame
+    part={4}
+    title="Signal 2: chest effort from how the pixels move"
+    line={`Optical flow gives every pixel a small arrow. Their average length in the chest box rises and falls ${real.rate.chest.toFixed(0)} times a minute, the same rate the nose gave.`}
+    src="Our processing of the same minute: Farnebäck dense optical flow, as in Section 4.2.3. Arrows enlarged to be visible."
+  >
+    <div style={{ display: 'flex', gap: 60, alignItems: 'center' }}>
+      <div>
+        <RealFrame w={780} chest arrows />
+        <Cap>Flow inside the chest box during one breath</Cap>
+      </div>
+      <div>
+        <div style={{ display: 'flex', gap: 34 }}>
+          <Key color={C.chest} label="chest: mean flow" />
+          <Key color={C.nasal} label="nose: six pixels" />
+        </div>
+        <Plot w={860} h={470} series={[{ ...sTop6, width: 2 }, sChest]} />
+      </div>
+    </div>
+  </Frame>
+);
+
+const Night = ({ src, cap }: { src: string; cap: string }) => (
+  <div>
+    <RealFrame w={520} src={src} />
+    <div style={{ fontSize: 28, fontWeight: 600, marginTop: 14 }}>{cap}</div>
+  </div>
+);
+
+const Validity: Page = () => (
+  <Frame
+    part={4}
+    title="People turn over, so the nose is not always in view"
+    line="Each signal travels with a second channel that says whether it can be trusted this second. When the nose is gone, the model leans on the chest."
+    src="Frames from study nights. Shares of sleep time: Table 8 of the paper."
+  >
+    <div style={{ display: 'flex', gap: 40, justifyContent: 'space-between' }}>
+      <Night src={nightB} cap="Face in view" />
+      <Night src={nightC} cap="Face turned away" />
+      <Night src={nightD} cap="Face mostly hidden" />
+    </div>
+    <div style={{ display: 'flex', gap: 120, marginTop: 44 }}>
+      <Stat n="75.3%" label="of sleep time, the nostrils were in view" color={C.nasal} size={76} w={620} />
+      <Stat n="97.6%" label="of sleep time, the chest was in view" color={C.chest} size={76} w={620} />
+    </div>
+  </Frame>
+);
+
+const WindowPage: Page = () => (
+  <Frame
+    part={4}
+    title="Why not label each minute as event or no event?"
+    line="This one minute holds three scored events. A label for the whole minute counts one. To count events you need where each starts and ends."
+    src="Sleep-lab signals from a test night · Figure 4 of the paper"
+  >
+    <div style={{ display: 'flex', justifyContent: 'center' }}>
+      <Fig src={multiWindow} w={1700} h={690} />
+    </div>
+  </Frame>
+);
+
+const SegModel: Page = () => (
+  <Frame
+    part={4}
+    title="So the model gives a probability for every second"
+    src="Section 4.3 of the paper. Figure: illustrative signals."
+  >
+    <div style={{ display: 'flex', gap: 70, alignItems: 'center' }}>
+      <Fig src={archC1} w={640} h={712} pad={12} />
+      <div style={{ width: 990 }}>
+        <Steps>
+          <Step>
+            <Point n="10 min" nw={250} title="It reads ten minutes at a time">
+              Three signals at 10 Hz, each with its in-view channel.
+            </Point>
+          </Step>
+          <Step>
+            <Point n="2.3 M" nw={250} title="A one-dimensional U-Net">
+              2.3 million parameters, which is small.
+            </Point>
+          </Step>
+          <Step>
+            <Point n="1 s" nw={250} title="One probability per second" color={C.cam}>
+              Threshold it, merge neighbours, and drop anything shorter than 10 seconds.
+            </Point>
+          </Step>
+        </Steps>
+        <div style={{ borderTop: `1px solid ${C.rule}` }} />
+      </div>
+    </div>
+  </Frame>
+);
+
+const SegReal: Page = () => (
+  <Frame
+    part={4}
+    title="Three minutes from a real test night"
+    line="Grey bands are the events the physician marked. The black bars underneath are ours, from the camera alone."
+    src="Signals extracted by ApneaEye from thermal video, with the model's output · Figure 2d of the paper"
+  >
+    <div style={{ display: 'flex', justifyContent: 'center' }}>
+      <Fig src={heroD} w={1700} h={520} pad={26} />
+    </div>
+    <div style={{ display: 'flex', gap: 60, marginTop: 30 }}>
+      <Key color={C.nasal} label="airflow, from the nostril pixels" />
+      <Key color={C.chest} label="chest motion, from optical flow" />
+      <Key color={C.ink} label="the model's event probability" />
+    </div>
+  </Frame>
+);
+
+const CountPage: Page = () => (
+  <Frame
+    part={4}
+    title="Then count the events and divide by the hours asleep"
+    line="Sleep time comes from the same video, from how much the body moves. It is off by 47 minutes on average, and the index barely changes."
+    src="Figure: illustrative night. With video sleep time the index error moves from 9.83 to 9.78 events/h (Table 9 of the paper)."
+  >
+    <Fig src={archD} w={1700} h={340} pad={14} />
+    <div style={{ fontFamily: serif, fontSize: 66, fontWeight: 700, marginTop: 60 }}>
+      <span style={{ color: 'var(--osd-accent)' }}>Index</span> <span style={{ color: C.muted }}>=</span> events detected <span style={{ color: C.muted }}>÷</span> hours asleep
+    </div>
+  </Frame>
+);
+
+// ---------------------------------------------------------------- part 5: how well it works
+
+const S5: Page = () => (
+  <SectionPage n={5} goal="How close does the camera get to the sleep lab?" how="We compare with the physicians' scoring on all 261 nights. Each night is tested by a model that never saw that patient." />
+);
+
+const RRRow = ({ name, vs, med, mean, within, color, head }: { name: string; vs: string; med: string; mean: string; within: string; color?: string; head?: boolean }) => (
+  <div style={{ display: 'flex', alignItems: 'center', height: head ? 60 : 130, borderBottom: `${head ? 2 : 1}px solid ${head ? C.ink : C.rule}`, fontSize: head ? 24 : 34, fontWeight: head ? 700 : 400 }}>
+    <div style={{ width: 620 }}>
+      <div style={{ fontWeight: 700, color }}>{name}</div>
+      {!head && <div style={{ fontSize: 25, color: C.muted, marginTop: 4 }}>{vs}</div>}
+    </div>
+    <Cell w={330} bold={!head} color={color}>
+      {head ? med : <span style={{ fontFamily: serif, fontSize: 64 }}>{med}</span>}
+    </Cell>
+    <Cell w={330}>{mean}</Cell>
+    <Cell w={400}>{within}</Cell>
+  </div>
+);
+
+const RRPage: Page = () => (
+  <Frame
+    part={5}
+    title="First check: do the two signals follow real breathing?"
+    line="During normal sleep the breathing rate from the camera is typically within a fraction of a breath of the wired sensor it replaces."
+    src="Breaths per minute over 30 s windows, 261 nights, event-free sleep · Table 6 of the paper"
+  >
+    <div style={{ width: 1680 }}>
+      <RRRow head name="Signal from the camera" vs="" med="Median error" mean="Mean error" within="Within 2 breaths a minute" />
+      <Steps>
+        <Step>
+          <RRRow name="Airflow, from the nostrils" vs="against the thermistor under the nose" med="0.15" mean="1.96" within="80%" color={C.nasal} />
+        </Step>
+        <Step>
+          <RRRow name="Effort, from the chest" vs="against the chest belt" med="0.29" mean="2.19" within="78%" color={C.chest} />
+        </Step>
+      </Steps>
+    </div>
+  </Frame>
+);
+
+const Delta = ({ label, sub, a, b, change }: { label: string; sub: string; a: string; b: string; change: string }) => (
+  <div style={{ display: 'flex', alignItems: 'center', height: 132, borderTop: `1px solid ${C.rule}` }}>
+    <div style={{ width: 560 }}>
+      <div style={{ fontSize: 36, fontWeight: 700 }}>{label}</div>
+      <div style={{ fontSize: 25, color: C.muted, marginTop: 4 }}>{sub}</div>
+    </div>
+    <div style={{ width: 280, fontFamily: serif, fontSize: 64, fontWeight: 700, color: C.chest, textAlign: 'right', ...num }}>{a}</div>
+    <svg width={130} height={40} viewBox="0 0 130 40">
+      <path d="M36 20 H94 M82 10 L96 20 L82 30" fill="none" stroke={C.muted} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+    <div style={{ width: 280, fontFamily: serif, fontSize: 64, fontWeight: 700, color: C.cam, ...num }}>{b}</div>
+    <div style={{ fontSize: 34, color: C.soft, ...num }}>{change}</div>
+  </div>
+);
+
+const NasalHelps: Page = () => (
+  <Frame
+    part={5}
+    title="The main result: adding airflow improves every measure"
+    line="Airflow alone does about as well as chest alone. The gain comes from having both, as the scoring rules would suggest."
+    src="Thermal camera only, 261 nights · Table 4 of the paper"
+  >
+    <div style={{ display: 'flex', gap: 34, marginBottom: 18 }}>
+      <Key color={C.chest} label="chest motion only" />
+      <Key color={C.cam} label="ApneaEye: nasal airflow + chest motion" />
+    </div>
+    <div>
+      <Steps>
+        <Step>
+          <Delta label="Index error" sub="events an hour, lower is better" a="11.5" b="9.7" change="1.8 lower" />
+        </Step>
+        <Step>
+          <Delta label="Exact severity band" sub="share of nights" a="53.4%" b="62.1%" change="8.7 points higher" />
+        </Step>
+        <Step>
+          <Delta label="Within one band" sub="share of nights" a="89.3%" b="93.3%" change="4.0 points higher" />
+        </Step>
+        <Step>
+          <Delta label="Agreement with the lab" sub="intraclass correlation" a="0.780" b="0.858" change="" />
+        </Step>
+      </Steps>
+      <div style={{ borderTop: `1px solid ${C.rule}` }} />
+    </div>
+  </Frame>
+);
+
+const SeverityCM: Page = () => (
+  <Frame
+    part={5}
+    title="When the band is wrong, it is nearly always the next band"
+    line="Mild and moderate are the hard calls. A few events an hour is enough to move a night across the line."
+    src="Rows: the physician's band. Columns: ours. Share of each row, with the number of nights · Figure 7b of the paper"
+  >
+    <div style={{ display: 'flex', gap: 80, alignItems: 'center' }}>
+      <Fig src={cmB} w={790} h={704} pad={18} />
+      <div style={{ width: 820 }}>
+        <Steps>
+          <Step>
+            <Point n="81 of 98" nw={330} title="severe nights were called severe" color={C.cam} />
+          </Step>
+          <Step>
+            <Point n="5 of 98" nw={330} title="severe nights were called normal or mild" />
+          </Step>
+          <Step>
+            <Point n="1 of 31" nw={330} title="normal nights was called severe" />
+          </Step>
+        </Steps>
+        <div style={{ borderTop: `1px solid ${C.rule}` }} />
+      </div>
+    </div>
+  </Frame>
+);
+
+const AgreementPage: Page = () => (
+  <Frame
+    part={5}
+    title="On average we neither over-count nor under-count"
+    line="The mean difference is −0.2 events an hour. A single night is another matter: the 95% range is about 25 either way."
+    src="Each dot is a night. Left: our index minus the lab's. Right: ours against the lab's · Figure 8 of the paper"
+  >
+    <div style={{ display: 'flex', justifyContent: 'center' }}>
+      <Fig src={ahiAgreement} w={1700} h={705} />
+    </div>
+  </Frame>
+);
+
+const VsContact: Page = () => (
+  <Frame
+    part={5}
+    title="How much do we lose by not touching the patient?"
+    line="We gave the wired sensors' signals to the same model. The camera is behind by one or two events an hour, until oximetry is added."
+    src="Index error in events an hour, lower is better, 261 nights · Table 4 of the paper"
+  >
+    <div style={{ display: 'flex', gap: 34, marginBottom: 14 }}>
+      <Key color={C.cam} label="thermal camera" />
+      <Key color={C.psg} label="wired sensors, same model" />
+    </div>
+    <PairBars
+      w={1700}
+      labelW={520}
+      max={12}
+      ticks={[0, 2, 4, 6, 8, 10, 12]}
+      colors={[C.cam, C.psg]}
+      fmt={(v) => v.toFixed(1)}
+      rows={D.t4.map((r) => ({ label: r.k, a: r.cam[0], b: r.psg[0] }))}
+    />
+  </Frame>
+);
+
+const T4Row = ({ r, hi }: { r: (typeof D.t4)[number]; hi?: boolean }) => (
+  <div style={{ display: 'flex', alignItems: 'center', height: 112, borderBottom: `1px solid ${C.rule}`, fontSize: 37, background: hi ? C.white : 'transparent', fontWeight: hi ? 700 : 400 }}>
+    <Cell w={500} align="left">
+      <span style={{ paddingLeft: 14 }}>{r.k}</span>
+    </Cell>
+    <Cell w={140}>{r.cam[0].toFixed(1)}</Cell>
+    <Cell w={140}>{r.cam[1].toFixed(3)}</Cell>
+    <Cell w={140}>{r.cam[2].toFixed(1)}</Cell>
+    <Cell w={140}>{r.cam[3].toFixed(1)}</Cell>
+    <Cell w={60} />
+    <Cell w={140} color={C.psg}>{r.psg[0].toFixed(1)}</Cell>
+    <Cell w={140} color={C.psg}>{r.psg[1].toFixed(3)}</Cell>
+    <Cell w={140} color={C.psg}>{r.psg[2].toFixed(1)}</Cell>
+    <Cell w={140} color={C.psg}>{r.psg[3].toFixed(1)}</Cell>
+  </div>
+);
+
+const FullTable: Page = () => (
+  <Frame
+    part={5}
+    title="The full table, for those who want every number"
+    line="Two rows to remember. With nothing on the body: 9.7. With a finger oximeter added: 6.8, level with the wired sensors."
+    src="Exact: nights put in the right severity band. ±1 band: within one band. 261 nights · Table 4 of the paper"
+  >
+    <div style={{ width: 1700 }}>
+      <div style={{ display: 'flex', fontSize: 27, fontWeight: 700, height: 50, alignItems: 'center' }}>
+        <Cell w={500} align="left" />
+        <Cell w={560} align="center" color={C.cam}>
+          Thermal camera
+        </Cell>
+        <Cell w={60} />
+        <Cell w={560} align="center" color={C.psg}>
+          Wired sensors
+        </Cell>
+      </div>
+      <div style={{ display: 'flex', fontSize: 22, fontWeight: 600, color: C.soft, height: 62, alignItems: 'center', borderBottom: `2px solid ${C.ink}`, lineHeight: 1.15 }}>
+        <Cell w={500} align="left">
+          <span style={{ paddingLeft: 14 }}>Signals given to the model</span>
+        </Cell>
+        <Cell w={140}>Index error</Cell>
+        <Cell w={140}>ICC</Cell>
+        <Cell w={140}>Exact %</Cell>
+        <Cell w={140}>±1 band %</Cell>
+        <Cell w={60} />
+        <Cell w={140}>Index error</Cell>
+        <Cell w={140}>ICC</Cell>
+        <Cell w={140}>Exact %</Cell>
+        <Cell w={140}>±1 band %</Cell>
+      </div>
+      <T4Row r={D.t4[0]} />
+      <T4Row r={D.t4[1]} />
+      <T4Row r={D.t4[2]} hi />
+      <T4Row r={D.t4[3]} hi />
+    </div>
+  </Frame>
+);
+
+const Spo2Page: Page = () => (
+  <Frame
+    part={5}
+    title="With a finger oximeter, the camera matches wired sensors"
+    line="Oxygen is the third signal physicians use and the one heat cannot show. A clip on one finger closes the gap."
+    src="Camera signals plus the sleep study's oximeter, 261 nights · Table 4 of the paper"
+  >
+    <div style={{ display: 'flex', gap: 34, marginBottom: 18 }}>
+      <Key color={C.cam} label="camera + oximeter" />
+      <Key color={C.psg} label="wired sensors + oximeter" />
+    </div>
+    <PairBars
+      w={1700}
+      labelW={520}
+      max={100}
+      ticks={[0, 20, 40, 60, 80, 100]}
+      colors={[C.cam, C.psg]}
+      fmt={(v) => `${v.toFixed(1)}%`}
+      rows={[
+        { label: 'Exact severity band', sub: 'share of nights', a: 69.9, b: 70.3 },
+        { label: 'Within one band', sub: 'share of nights', a: 97.9, b: 97.3 },
+      ]}
+    />
+    <div style={{ display: 'flex', gap: 100, marginTop: 40 }}>
+      <Stat n="6.8" label="events an hour: index error with the camera" color={C.cam} size={96} w={560} />
+      <Stat n="6.9" label="events an hour: index error with wired sensors" color={C.psg} size={96} w={560} />
+    </div>
+  </Frame>
+);
+
+const EventLevel: Page = () => (
+  <Frame
+    part={5}
+    title="Second by second, the camera is weaker than its totals"
+    line="We mark 64% of the seconds that lie inside an event. Over a whole night the misses and false alarms roughly balance: the mean index error was −0.2."
+    src="Left: every second of sleep, event or not. Right: detected events, apnea or hypopnea · Figures 7a and 7c of the paper"
+  >
+    <div style={{ display: 'flex', gap: 60, alignItems: 'center' }}>
+      <Fig src={cmA} w={560} h={520} pad={14} />
+      <Fig src={cmC} w={545} h={520} pad={14} />
+      <div style={{ width: 480 }}>
+        <Stat n="70%" label="of apneas typed as apneas" size={84} />
+        <div style={{ height: 40 }} />
+        <Stat n="65%" label="of hypopneas typed as hypopneas. Their definition needs oxygen." size={84} />
+      </div>
+    </div>
+  </Frame>
+);
+
+const PosBar = ({ v, color }: { v: number; color: string }) => (
+  <div style={{ width: 440, display: 'flex', alignItems: 'center', gap: 14 }}>
+    <div className="ae-growx" style={{ width: (290 * v) / 100, height: 26, background: color }} />
+    <div style={{ fontSize: 32, fontWeight: 700, color, ...num }}>{v.toFixed(1)}%</div>
+  </div>
+);
+
+const PosRow = ({ name, d }: { name: string; d: number[] }) => (
+  <div style={{ display: 'flex', alignItems: 'center', height: 118, borderBottom: `1px solid ${C.rule}` }}>
+    <div style={{ width: 360, fontSize: 36, fontWeight: 700 }}>{name}</div>
+    <PosBar v={d[0]} color={C.muted} />
+    <PosBar v={d[1]} color="var(--osd-accent)" />
+    <PosBar v={d[2]} color={C.nasal} />
+  </div>
+);
+
+const PositionVis: Page = () => (
+  <Frame
+    part={5}
+    title="The nose is in view most when events are most common"
+    line="Three quarters of all events happen while the patient is on their back, and that is when the camera sees the nostrils best."
+    src="Body position from the sleep study's position sensor, 261 nights · Table 8 of the paper"
+  >
+    <div style={{ width: 1680 }}>
+      <div style={{ display: 'flex', fontSize: 25, fontWeight: 700, height: 58, borderBottom: `2px solid ${C.ink}`, alignItems: 'center' }}>
+        <div style={{ width: 360 }}>Sleeping position</div>
+        <div style={{ width: 440, color: C.soft }}>Share of sleep time</div>
+        <div style={{ width: 440, color: 'var(--osd-accent)' }}>Share of all events</div>
+        <div style={{ width: 440, color: C.nasal }}>Nostrils in view</div>
+      </div>
+      <PosRow name="On the back" d={D.pos.supine} />
+      <PosRow name="On the left side" d={D.pos.left} />
+      <PosRow name="On the right side" d={D.pos.right} />
+    </div>
+  </Frame>
+);
+
+const ByVisibility: Page = () => (
+  <Frame
+    part={5}
+    title="Airflow helps even when the nose is hidden half the night"
+    line="The error falls in all four groups. A strong signal that is there part of the time still adds to a weaker one that is always there."
+    src="Index error in events an hour, lower is better. Nights grouped by the share of sleep with nostrils in view · Table 5 of the paper"
+  >
+    <div style={{ display: 'flex', gap: 34, marginBottom: 14 }}>
+      <Key color={C.chest} label="chest motion only" />
+      <Key color={C.cam} label="nasal airflow + chest motion" />
+    </div>
+    <PairBars
+      w={1700}
+      labelW={520}
+      max={16}
+      ticks={[0, 4, 8, 12, 16]}
+      colors={[C.chest, C.cam]}
+      fmt={(v) => v.toFixed(2)}
+      rows={D.vis.map((g) => ({ label: `Nostrils in view ${g.g}`, sub: `${g.n} nights`, a: g.T, b: g.NT }))}
+    />
+  </Frame>
+);
+
+const ExtrasPage: Page = () => (
+  <Frame
+    part={5}
+    title="The same video also gives sleep time and body position"
+    line="Some people have apnea mostly on their back. They are worth finding, because the treatment can be as simple as not sleeping that way."
+    src="Left: video sleep time against the lab's, Figure 9. Position and positional apnea: Tables 10 and 11 of the paper."
+  >
+    <div style={{ display: 'flex', gap: 60, alignItems: 'center' }}>
+      <Fig src={tstFig} w={900} h={420} pad={14} />
+      <div style={{ width: 740 }}>
+        <Steps>
+          <Step>
+            <Point n="46.6 min" nw={290} title="mean error in sleep time" />
+          </Step>
+          <Step>
+            <Point n="94.7%" nw={290} title="of frames given the right body position" />
+          </Step>
+          <Step>
+            <Point n="87.3%" nw={290} title="of positional-apnea patients found" color={C.cam}>
+              Overall accuracy 74.2%, against 79.0% with wired sensors.
+            </Point>
+          </Step>
+        </Steps>
+        <div style={{ borderTop: `1px solid ${C.rule}` }} />
+      </div>
+    </div>
+  </Frame>
+);
+
+const TempPage: Page = () => (
+  <Frame
+    part={5}
+    title="Room temperature from 24 to 33 °C made little difference"
+    line="Breathing-rate error stayed near 1 breath a minute. This was a small test: five healthy people taking one-hour naps."
+    src="Camera breathing rate against a chest belt, at 24, 27 and 33 °C · Figure 10 of the paper"
+  >
+    <div style={{ display: 'flex', justifyContent: 'center' }}>
+      <Fig src={envTemp} w={1700} h={585} />
+    </div>
+  </Frame>
+);
+
+const Limits: Page = () => (
+  <Frame part={5} title="What this study does not show" src="Section 6 of the paper">
+    <div>
+      <Steps>
+        <Step>
+          <Point pad={16} n="1" nw={70} title="It was a sleep lab, and staff placed the camera" color="var(--osd-accent)">
+            We have not tested people setting it up at home, other rooms, or a partner in the bed.
+          </Point>
+        </Step>
+        <Step>
+          <Point pad={16} n="2" nw={70} title="A single night's index can be far off" color="var(--osd-accent)">
+            The 95% range is about 25 events an hour either way, which matters most near the lines between bands.
+          </Point>
+        </Step>
+        <Step>
+          <Point pad={16} n="3" nw={70} title="Hypopneas need oxygen" color="var(--osd-accent)">
+            Without an oximeter we type 65% of them correctly.
+          </Point>
+        </Step>
+        <Step>
+          <Point pad={16} n="4" nw={70} title="We saw very few central apneas" color="var(--osd-accent)">
+            525 of 45,256 events. That is too few to train or judge a model that tells central from obstructive.
+          </Point>
+        </Step>
+      </Steps>
+      <div style={{ borderTop: `1px solid ${C.rule}` }} />
+    </div>
+  </Frame>
+);
+
+const NextPage: Page = () => (
+  <Frame part={5} title="What we are doing next" line="The aim is a sleep test people can run in their own bedroom, with at most a clip on one finger.">
+    <div>
+      <Steps>
+        <Step>
+          <Point n="1" nw={70} title="Nights at home" color={C.cam}>
+            Several nights per person, with a home sleep test kit worn alongside as the reference.
+          </Point>
+        </Step>
+        <Step>
+          <Point n="2" nw={70} title="Checks while it records" color={C.cam}>
+            Tell the user when the camera is badly placed, the nose is out of view, or the signal is poor.
+          </Point>
+        </Step>
+        <Step>
+          <Point n="3" nw={70} title="Oxygen from a wearable" color={C.cam}>
+            See whether a watch or a ring can supply the oximetry that brought us level with the wired sensors.
+          </Point>
+        </Step>
+      </Steps>
+      <div style={{ borderTop: `1px solid ${C.rule}` }} />
+    </div>
+  </Frame>
+);
+
+const Summary: Page = () => (
+  <Frame part={0} title="To sum up">
+    <div>
+      <Steps>
+        <Step>
+          <Point n="2 signals" nw={380} title="One thermal camera reads airflow at the nose and effort at the chest">
+            These are the two breathing signals a sleep physician scores with.
+          </Point>
+        </Step>
+        <Step>
+          <Point n="261 nights" nw={380} title="Tested on real patients against a full sleep study">
+            2,007 hours of video and 45,256 scored events.
+          </Point>
+        </Step>
+        <Step>
+          <Point n="+8.7 points" nw={380} title="Airflow lifts exact severity from 53.4% to 62.1%" color={C.cam}>
+            93.3% of nights land within one band.
+          </Point>
+        </Step>
+        <Step>
+          <Point n="6.8 vs 6.9" nw={380} title="With a finger oximeter, the camera matches wired sensors" color={C.cam}>
+            Index error in events an hour.
+          </Point>
+        </Step>
+      </Steps>
+      <div style={{ borderTop: `1px solid ${C.rule}` }} />
+    </div>
+  </Frame>
+);
+
+const Name = ({ name, org }: { name: string; org: string }) => (
+  <div style={{ width: 400, height: 92 }}>
+    <div style={{ fontSize: 32, fontWeight: 700 }}>{name}</div>
+    <div style={{ fontSize: 24, color: '#a69fbd', marginTop: 4 }}>{org}</div>
+  </div>
+);
+
+const Thanks: Page = () => (
+  <div style={{ ...fill, background: C.night, color: '#f6f1ff' }}>
+    <style>{CSS}</style>
+    <div style={{ position: 'absolute', right: 110, top: 150 }}>
+      <video src={realClip} autoPlay loop muted playsInline style={{ width: 720, height: 540, borderRadius: 'var(--osd-radius)', display: 'block' }} />
+      <div style={{ fontSize: 24, color: '#8f88a6', marginTop: 14 }}>A patient during a study night, seen by the thermal camera</div>
+    </div>
+    <div style={{ position: 'absolute', left: 110, top: 150, width: 860 }}>
+      <div style={{ fontSize: 26, letterSpacing: '0.18em', color: '#f6a66a', fontWeight: 600 }}>THANK YOU</div>
+      <h1 style={{ fontFamily: serif, fontSize: 104, lineHeight: 1.05, margin: '20px 0 24px', fontWeight: 700 }}>Questions?</h1>
+      <div style={{ fontSize: 40, fontWeight: 700, color: '#f6a66a' }}>arxiv.org/abs/2611.39743</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 40px', marginTop: 70 }}>
+        <Name name="Ayush Shrivastava" org="IIT Gandhinagar" />
+        <Name name="Parv Thacker" org="IIT Gandhinagar" />
+        <Name name="Rishiraj Adhikary" org="University of Cambridge" />
+        <Name name="Saksham Bhutani" org="Carnegie Mellon University" />
+        <Name name="Saurabh Mittal" org="AIIMS New Delhi" />
+        <Name name="Mayank Goel" org="Carnegie Mellon University" />
+        <Name name="Nipun Batra" org="IIT Gandhinagar" />
+      </div>
+    </div>
+  </div>
+);
+
+// ---------------------------------------------------------------- the deck, with speaker notes
+
+const deck: [Page, string][] = [
+  [Cover, 'The picture is a real frame from the study. Name the team: Ayush and Parv did most of the work, AIIMS ran the sleep lab, Mayank and Saksham are at CMU, and Rishiraj is now at Cambridge.'],
+  [Opening, 'Let the clip run for a few seconds before I say anything. Point at the dark band on the chest (the recorder) and the loop under the nose (the cannula tube). Then ask the room what they think this video can tell us.'],
+  [Roadmap, 'One click per line. Under a minute.'],
+  [S1, ''],
+  [Definition, 'Mean index in our cohort is 29.4, median 22, range 0.3 to 113. The 80% is the figure we cite in the introduction. The health consequences are from the review we cite, I should not claim more than "linked to".'],
+  [Burden, 'Benjafield 2019, adults aged 30 to 69. 425 of 936 is 45%.'],
+  [PSGPage, 'Point out the cannula and thermistor under the nose, the two belts and the finger probe. Those are the three signals coming up. Faces are blurred as in the paper.'],
+  [India, 'Both numbers are as cited in our paper. 400,000 is just the division.'],
+  [ThreeSignals, 'One click each. PSG records EEG and more, but the breathing rules use these three.'],
+  [RealOA, 'This is the picture I most want people to remember. Pause. Ask: if you only had the middle trace, would you call this an event?'],
+  [RealHyp, 'A hypopnea can also be confirmed by an arousal on EEG in place of the oxygen drop. In our scoring we used the 3% rule.'],
+  [Rules, 'One click per row. Central apnea: the brain does not send the signal to breathe, so effort stops too.'],
+  [AHI, 'The four counts add to 261.'],
+  [Modalities, 'Seven rows show at once, the last click adds ours. The ApneaApp quote is in our related work section, check the wording before reading it out.'],
+  [Gap, 'Read it and move on.'],
+  [S2, ''],
+  [InhaleExhalePage, 'The dark patch at the nostrils on the left is cool air going in. Rishiraj used the same effect in JoulesEye to estimate energy spent during exercise.'],
+  [RealSignal, 'This is our own processing of one ten-minute clip from the study, not a figure from the paper. The curve is brightness, so I should say "camera units" if asked about degrees.'],
+  [OneCamera, 'The camera is at the foot of the bed, looking up the body. That is why the chest fills the bottom of the frame and the face is small at the top.'],
+  [CameraPage, 'Videos are saved in ten-minute pieces by a Raspberry Pi 5 whose clock is synchronised with the PSG machine. I have left the price off the slide because it is not in the paper.'],
+  [S3, ''],
+  [LabPage, 'Ethics approval at both institutions and written consent from every participant. Junior physicians scored, a senior physician reviewed.'],
+  [Funnel, 'One click per reason. 23 + 15 + 11 + 6 = 55.'],
+  [DataNumbers, 'Mean night 7.69 hours. Heights 143 to 188 cm if anyone asks.'],
+  [EventMix, 'Hypopnea here uses the 3% desaturation rule. Mixed apneas start central and end obstructive.'],
+  [ScalePage, 'ApneaApp had 37 patients. Scebba and colleagues had 30 healthy volunteers lying on their backs, with two cameras.'],
+  [S4, ''],
+  [PipelinePage, 'Do not explain the figure here. Name the four blocks, one click each, and say we will walk through them.'],
+  [TinyPage, 'Both pictures are real. The dark arc on the right is the nasal cannula tube from the sleep study, which a home user would not be wearing.'],
+  [TwoStage, 'We compared six detectors. RT-DETR-L had the best nostril recall and mAP. Nostrils are scored at IoU 0.25 and the chest at 0.5, the next slide says why.'],
+  [IouPage, 'One click per grid. The numbers are simple counting: 48 shared pixels out of 60 covered, and so on.'],
+  [Top6, 'Be honest here. This is one minute from one patient. The strongest pixels sit along the cannula tube, so they carry some movement as well as temperature. The slide shows the selection step, not a validation; the validation is the breathing-rate table in Part 5.'],
+  [Readout, 'The target is the 5 second RMS envelope of the nasal pressure, divided by its median over the night. Three folds, grouped by patient.'],
+  [ChestPage, 'Same minute, same patient. The arrows are real flow vectors, scaled up a lot: the true movement is a small fraction of a pixel per frame.'],
+  [Validity, 'When there was no nostril detection, a manual review of 119 frames found the face hidden in 42%, partly visible in 38% and fully visible in 20%. So most gaps are real, not the detector failing. Median visibility per night is 80.9%.'],
+  [WindowPage, 'Short windows split one event in two. Long windows merge several. Either way the count is wrong.'],
+  [SegModel, 'Training: class-weighted cross-entropy on 600 second windows. A prediction matches a physician event when they overlap with IoU of at least 0.3.'],
+  [SegReal, 'This is the real thing, straight from the paper. Point out that our bars start a little early and end a little late.'],
+  [CountPage, 'In the main evaluation the lab supplies sleep time. This slide says what happens when the video supplies it instead.'],
+  [S5, ''],
+  [RRPage, 'The mean is much larger than the median because of occasional big misses. RMSE is 4.27 and 4.42.'],
+  [NasalHelps, 'One click per row. Nasal alone: error 11.4, exact band 60.0%.'],
+  [SeverityCM, 'The diagonal of this figure sums to 164 of 261, which is 62.8%, while the table says 62.1%. Check with Ayush and Parv which run each comes from, and do not quote a total from this slide until that is settled.'],
+  [AgreementPage, 'Limits of agreement are −25.8 to +25.5. Say it plainly. This is the main weakness for diagnosing one person from one night.'],
+  [VsContact, 'This separates sensing from modelling: same network, same labels, different sensors. The labels are noisy too, since scoring a whole night is tiring work.'],
+  [FullTable, 'Leave it up for a few seconds. People who care will read the ICC columns.'],
+  [Spo2Page, 'The oximeter here is the one from the PSG machine, not a consumer device. That is the next experiment.'],
+  [EventLevel, 'The counts in the left figure are seconds, not events. 86% of normal seconds are correctly left alone.'],
+  [PositionVis, 'This is why partial visibility hurts less than you would expect.'],
+  [ByVisibility, 'The 50 to 70% group gains the most, from 15.75 to 12.08.'],
+  [ExtrasPage, 'Positional apnea follows Cartwright: index of 5 or more, and at least twice as high on the back. 138 nights had enough sleep in both positions. Position accuracy is ConvNeXt-Tiny.'],
+  [TempPage, 'Errors were 1.02, 1.06 and 1.10 breaths a minute.'],
+  [Limits, 'One click each. Say these without hedging.'],
+  [NextPage, 'One click each.'],
+  [Summary, 'One click per line, then go to questions.'],
+  [Thanks, ''],
+];
+
+export const meta: SlideMeta = {
+  title: 'ApneaEye: sleep apnea monitoring with one thermal camera',
+  createdAt: '2026-12-06T08:21:01.972Z',
+};
+
+export const notes: (string | undefined)[] = deck.map((d) => d[1] || undefined);
+
+export default deck.map((d) => d[0]) satisfies Page[];
