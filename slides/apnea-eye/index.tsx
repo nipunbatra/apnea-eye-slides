@@ -116,6 +116,10 @@ const CSS = `
 .ae-growx { transform-box: fill-box; transform-origin: left center; animation: ae-growx 1s cubic-bezier(.2,.7,.2,1) both }
 @keyframes ae-pulse { 0%, 100% { opacity: .35 } 50% { opacity: 1 } }
 .ae-pulse { animation: ae-pulse 2.86s ease-in-out infinite }
+@keyframes ae-on { from { opacity: .18 } to { opacity: 1 } }
+.ae-on { opacity: .18; animation: ae-on .25s ease-out forwards }
+@keyframes ae-fill { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+.ae-fill { transform-origin: left center; animation: ae-fill 10s linear both }
 @media (prefers-reduced-motion: reduce) { .ae-draw, .ae-fade, .ae-growx, .ae-pulse { animation: none } }
 @media print { .ae-draw, .ae-fade, .ae-growx, .ae-pulse { animation: none } }
 `;
@@ -1598,7 +1602,7 @@ const Cover: Page = () => (
 );
 
 const Opening: Page = () => (
-  <Frame dark part={0} title="Watch this person for a few seconds" src="Thermal video from the study, 256 × 192 pixels, at real speed">
+  <Frame dark part={0} title="Now watch this person for a few seconds" src="Thermal video from the study, 256 × 192 pixels, at real speed">
     <div style={{ display: 'flex', gap: 80, alignItems: 'center' }}>
       <Gif src={gNight} w={920} h={690} />
       <div style={{ width: 700 }}>
@@ -1626,27 +1630,124 @@ const Ask: Page = () => (
   </div>
 );
 
-const Definition: Page = () => (
+const SECS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+const HoldBreath: Page = () => (
+  <div style={{ ...fill, background: C.night, color: DK.text }}>
+    <style>{CSS}</style>
+    <div style={{ position: 'absolute', left: 110, right: 110, top: 190 }}>
+      <p style={{ fontFamily: serif, fontSize: 120, lineHeight: 1.08, fontWeight: 700, margin: 0 }}>Hold your breath with me for ten seconds.</p>
+      <div style={{ display: 'flex', gap: 0, marginTop: 90, width: 1700 }}>
+        {SECS.map((k) => (
+          <div key={k} className="ae-on" style={{ width: 170, fontFamily: serif, fontSize: 84, fontWeight: 700, color: DK.warm, animationDelay: `${k}s`, ...num }}>
+            {k}
+          </div>
+        ))}
+      </div>
+      <div style={{ width: 1700, height: 10, background: DK.rule, borderRadius: 5, marginTop: 20, overflow: 'hidden' }}>
+        <div className="ae-fill" style={{ width: '100%', height: '100%', background: DK.warm }} />
+      </div>
+      <Steps>
+        <Step>
+          <p style={{ fontSize: 44, lineHeight: 1.4, color: DK.soft, marginTop: 80, maxWidth: 1500 }}>
+            Ten seconds without air is one event. The patients in our study had 29 of them an hour, on average, all night.
+          </p>
+        </Step>
+      </Steps>
+    </div>
+    <PageNo light />
+  </div>
+);
+
+const Term = ({ word, color = C.ink, children }: { word: string; color?: string; children: ReactNode }) => (
+  <div style={{ display: 'flex', alignItems: 'baseline', gap: 50, padding: '34px 0', borderTop: `1px solid ${C.rule}` }}>
+    <div style={{ width: 560, flexShrink: 0, fontFamily: serif, fontSize: 76, fontWeight: 700, lineHeight: 1, color }}>{word}</div>
+    <div style={{ fontSize: 40, lineHeight: 1.35 }}>{children}</div>
+  </div>
+);
+
+const WhatIs: Page = () => (
+  <Frame part={1} title="Sleep apnea: breathing keeps stopping while you sleep" src="Definitions: American Academy of Sleep Medicine (AASM)">
+    <div>
+      <Steps>
+        <Step>
+          <Term word="Apnea" color="var(--osd-accent)">
+            Breathing stops for ten seconds or more.
+          </Term>
+        </Step>
+        <Step>
+          <Term word="Hypopnea">Breathing turns shallow for ten seconds or more, and blood oxygen dips.</Term>
+        </Step>
+        <Step>
+          <Term word="Obstructive">The common kind. The throat relaxes and closes, and the chest keeps trying to pull air in.</Term>
+        </Step>
+      </Steps>
+      <div style={{ borderTop: `1px solid ${C.rule}` }} />
+    </div>
+  </Frame>
+);
+
+const HowOften: Page = () => (
   <Frame
     part={1}
-    title="Sleep apnea: breathing keeps stopping during sleep"
-    line="It is linked to cardiovascular, metabolic and cognitive problems. The person usually has no idea it is happening."
-    src="Definitions: American Academy of Sleep Medicine (AASM). Cohort figures: Table 3 of the paper."
+    title="For our patients this was the whole night"
+    line="Severe apnea starts at 30 events an hour. 98 of our 261 patients were above that line."
+    src="261 patients referred to the sleep clinic at AIIMS New Delhi · Table 3 of the paper"
   >
     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
       <Steps>
         <Step>
-          <Stat n="10 s" label="or longer, each time breathing stops or turns shallow" color="var(--osd-accent)" size={150} w={500} />
+          <Stat n="29" label="events an hour, on average. That is one every two minutes." color="var(--osd-accent)" size={190} w={520} />
         </Step>
         <Step>
-          <Stat n="29" label="times an hour on average in our patients. The worst night had 113." size={150} w={500} />
+          <Stat n="113" label="events an hour on the worst night we recorded" size={190} w={520} />
         </Step>
         <Step>
-          <Stat n="80%" label="of the people who have it have never been diagnosed" size={150} w={500} />
+          <Stat n="7.7 h" label="the length of an average night in the study" size={190} w={520} />
         </Step>
       </Steps>
     </div>
   </Frame>
+);
+
+const WhyCare: Page = () => (
+  <Frame
+    part={1}
+    title="It does damage well beyond a bad night's sleep"
+    line="So finding it matters. The question is how."
+    src="As summarised in the paper's introduction (Parish, 2009)"
+  >
+    <div>
+      <p style={{ fontSize: 40, color: C.soft, margin: '0 0 30px' }}>Sleep apnea is linked to disease of</p>
+      <Steps>
+        <Step>
+          <Term word="the heart" color="var(--osd-accent)">
+            cardiovascular consequences
+          </Term>
+        </Step>
+        <Step>
+          <Term word="the metabolism">metabolic consequences</Term>
+        </Step>
+        <Step>
+          <Term word="the mind">cognitive consequences</Term>
+        </Step>
+      </Steps>
+      <div style={{ borderTop: `1px solid ${C.rule}` }} />
+    </div>
+  </Frame>
+);
+
+const Undiagnosed: Page = () => (
+  <div style={{ ...fill, background: C.night, color: DK.text }}>
+    <style>{CSS}</style>
+    <div style={{ position: 'absolute', left: 110, right: 110, top: 150 }}>
+      <div className="ae-fade" style={{ fontFamily: serif, fontSize: 420, lineHeight: 1, fontWeight: 700, color: DK.warm, ...num }}>80%</div>
+      <p style={{ fontFamily: serif, fontSize: 84, lineHeight: 1.15, fontWeight: 700, margin: '10px 0 0', maxWidth: 1500 }}>of the people who have it have never been diagnosed.</p>
+      <p style={{ fontSize: 40, color: DK.soft, marginTop: 44 }}>The reason is the test.</p>
+    </div>
+    <div style={{ position: 'absolute', left: 110, bottom: 16, fontSize: 20, color: DK.muted }}>As cited in the paper's introduction</div>
+    <PageNo light />
+  </div>
 );
 
 const Lane = ({ top, color, label }: { top: number; color: string; label: string }) => (
@@ -1933,7 +2034,7 @@ const Thanks: Page = () => (
   </div>
 );
 
-const C1: Page = () => <Chapter n={1} q="Why do most people with sleep apnea never find out?" sub="The condition, the test, and the one thing the test measures that a phone or a watch cannot." />;
+const C1: Page = () => <Chapter n={1} q="What is sleep apnea, and why do most people never find out?" sub="What happens, why it matters, and the test that stands in the way." />;
 const C2: Page = () => <Chapter n={2} q="How can a camera see someone breathe?" sub="It cannot see air. It sees the nostrils change temperature, and it sees the chest move." />;
 const C3: Page = () => <Chapter n={3} q="Where did we try it?" sub="For a year, in the sleep lab at AIIMS New Delhi, right beside the real test." />;
 const C4: Page = () => <Chapter n={4} q="How does a night of video become a diagnosis?" sub="Four steps, and two things that make them hard." />;
@@ -1955,13 +2056,17 @@ const BackupPage: Page = () => (
 
 const deck: [Page, string][] = [
   [Cover, 'The picture is moving: it is the real clip. Name the team: Ayush and Parv did most of the work, AIIMS ran the sleep lab, Mayank and Saksham are at CMU, and Rishiraj is now at Cambridge.'],
-  [Opening, 'Say nothing for five seconds. Then point at the dark band on the chest (the recorder) and the loop under the nose (the cannula tube).'],
-  [Ask, 'Ask the room. Let two or three people answer. Most will say yes, because the chest moves. Hold that thought for the obstructive apnea slide.'],
   [C1, ''],
-  [Definition, 'One click per number. Mean index in our cohort is 29.4, median 22, range 0.3 to 113. The 80% is the figure we cite in the introduction. I should not claim more than "linked to" for the health effects.'],
+  [HoldBreath, 'Do it with them. The numbers light up one a second. Breathe out loudly at ten, then click for the line underneath. 29 is the mean index in our cohort (29.4).'],
+  [WhatIs, 'One click per word. The first two are the AASM definitions. The third is the plain description of an obstructive event: effort continues, air does not move. There is also central apnea, where the brain stops sending the signal, and it is rare in our data.'],
+  [HowOften, 'One click per number. Median index is 22, range 0.3 to 113. I can add in words that the sleeper half wakes, gasps and remembers nothing, but that is general clinical description, not our finding.'],
+  [WhyCare, 'Keep to "linked to". That is the wording in our introduction and I should not claim more.'],
   [Burden, 'Benjafield 2019, adults aged 30 to 69. 425 of 936 is 45%.'],
+  [Undiagnosed, 'Pause on the number. Then: why? Next slide.'],
   [PSGPage, 'Point out the cannula and thermistor under the nose, the two belts and the finger probe. Those are the three signals coming up. Faces are blurred as in the paper.'],
   [India, 'Both numbers are as cited in our paper. 400,000 is just the division.'],
+  [Opening, 'This is the turn in the talk. Say nothing for five seconds. Then point at the dark band on the chest (the recorder) and the loop under the nose (the cannula tube).'],
+  [Ask, 'Ask the room. Most will say yes, because the chest moves. Hold that thought for the obstructive apnea slide.'],
   [ThreeSignals, 'One click each. PSG records EEG and more, but the breathing rules use these three.'],
   [RealOA, 'This is the picture I most want people to remember. Go back to the question from the start: the chest was moving. Here the chest is moving too, and no air is getting in.'],
   [RealHyp, 'A hypopnea needs airflow down by 30% for ten seconds and an oxygen drop of 3%. The camera cannot see oxygen, which is why this matters later.'],
