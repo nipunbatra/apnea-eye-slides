@@ -39,6 +39,10 @@ import tNose from './assets/t-nose.mp4';
 import tChest from './assets/t-chest.mp4';
 import tPatient from './assets/t-patient.mp4';
 import tPositions from './assets/t-positions.mp4';
+import pNose from './assets/t-nose.jpg';
+import pChest from './assets/t-chest.jpg';
+import pPatient from './assets/t-patient.jpg';
+import pPositions from './assets/t-positions.jpg';
 import hardware from './assets/hardware.jpg';
 
 export const design: DesignSystem = {
@@ -237,8 +241,29 @@ const Gif = ({ src, w, h }: { src: string; w: number; h: number }) => (
 );
 
 // A silent looping clip from the team's earlier recordings.
-const Vid = ({ src, w, h }: { src: string; w: number; h: number }) => (
-  <video src={src} autoPlay loop muted playsInline style={{ width: w, height: h, display: 'block', borderRadius: 'var(--osd-radius)', background: C.white }} />
+// Safari and phones only start a clip on their own if the element itself is marked muted, which React does not
+// write into the page. So we mark it by hand, start it, and show the player controls if the browser still refuses.
+// The still frame is there so the box is never empty.
+const startClip = (el: HTMLVideoElement | null) => {
+  if (!el) return;
+  el.muted = true;
+  el.defaultMuted = true;
+  el.setAttribute('muted', '');
+  el.setAttribute('playsinline', '');
+  const go = () => {
+    const p = el.play();
+    if (p) p.catch(() => { el.controls = true; });
+  };
+  go();
+  el.addEventListener('canplay', go, { once: true });
+};
+
+const Clip = ({ src, poster, style }: { src: string; poster: string; style: CSSProperties }) => (
+  <video ref={startClip} src={src} poster={poster} autoPlay loop muted playsInline preload="auto" style={{ display: 'block', ...style }} />
+);
+
+const Vid = ({ src, poster, w, h }: { src: string; poster: string; w: number; h: number }) => (
+  <Clip src={src} poster={poster} style={{ width: w, height: h, borderRadius: 'var(--osd-radius)', background: C.white }} />
 );
 
 const DStat = ({ n, label, color = DK.text, size = 96 }: { n: ReactNode; label: ReactNode; color?: string; size?: number }) => (
@@ -1738,7 +1763,7 @@ const PatientLive: Page = () => (
     src="A patient at AIIMS New Delhi: one point at the nose and three on the chest, from our early processing"
   >
     <div style={{ display: 'flex', justifyContent: 'center' }}>
-      <Vid src={tPatient} w={1380} h={690} />
+      <Vid src={tPatient} poster={pPatient} w={1380} h={690} />
     </div>
   </Frame>
 );
@@ -1750,7 +1775,7 @@ const VolNose: Page = () => (
     line="The green box sits on the nostrils. The curve is the average brightness inside it, and each wave is one breath."
     src="A volunteer at IIT Gandhinagar, recorded while we were building the system"
   >
-    <Vid src={tNose} w={1700} h={510} />
+    <Vid src={tNose} poster={pNose} w={1700} h={510} />
   </Frame>
 );
 
@@ -1761,7 +1786,7 @@ const VolChest: Page = () => (
     line="This curve is how far the chest and belly move. It is the camera's version of the elastic belts."
     src="The same volunteer at IIT Gandhinagar. Movement measured with optical flow."
   >
-    <Vid src={tChest} w={1700} h={510} />
+    <Vid src={tChest} poster={pChest} w={1700} h={510} />
   </Frame>
 );
 
@@ -1792,7 +1817,7 @@ const Positions: Page = () => (
     line="On the back, the nostrils face the camera. On either side they are partly hidden."
     src="A volunteer at IIT Gandhinagar, thermal video"
   >
-    <Vid src={tPositions} w={1700} h={425} />
+    <Vid src={tPositions} poster={pPositions} w={1700} h={425} />
   </Frame>
 );
 
@@ -1851,7 +1876,7 @@ const FourSteps: Page = () => (
         </Step>
         <Step>
           <StepCol n={2} title="Read" text="Turn each one into a signal: airflow and effort.">
-            <video src={tNose} autoPlay loop muted playsInline style={{ width: 392, height: 294, objectFit: 'cover', objectPosition: '100% 50%', display: 'block' }} />
+            <Clip src={tNose} poster={pNose} style={{ width: 392, height: 294, objectFit: 'cover', objectPosition: '100% 50%' }} />
           </StepCol>
         </Step>
         <Step>
