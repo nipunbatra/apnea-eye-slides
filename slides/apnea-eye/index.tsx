@@ -11,6 +11,8 @@ import real from './assets/real.json';
 import bedside from './assets/bedside.jpg';
 import psgPatient from './assets/psg-patient.jpg';
 import psgKit from './assets/psg-kit.jpg';
+import airOpen from './assets/airway-open.gif';
+import airBlocked from './assets/airway-blocked.gif';
 import labSetup from './assets/lab-setup.jpg';
 import inhaleExhale from './assets/inhale-exhale.jpg';
 import eventOA from './assets/event-oa.png';
@@ -471,6 +473,138 @@ const SigRow = ({ color, name, sensor, what }: { color: string; name: string; se
       <div style={{ fontSize: 25, color: C.muted, marginTop: 6 }}>{sensor}</div>
     </div>
   </div>
+);
+
+// The airway pictures: the same view on two pages, so going forward shows the tongue fall back.
+const Say = ({ children, color = C.ink }: { children: ReactNode; color?: string }) => (
+  <p style={{ fontFamily: serif, fontSize: 46, lineHeight: 1.28, fontWeight: 600, margin: '0 0 38px', color }}>{children}</p>
+);
+
+const AirwayOpen: Page = () => (
+  <Frame part={1} title="In normal sleep, air has a clear path behind the tongue" src="Illustration reused from the team's earlier slides; original source to be credited">
+    <div style={{ display: 'flex', gap: 70, alignItems: 'center' }}>
+      <img src={airOpen} alt="" style={{ width: 943, height: 690, display: 'block', flexShrink: 0 }} />
+      <div>
+        <Steps>
+          <Step>
+            <Say>Air goes in at the nose and mouth, passes behind the tongue, and goes down the windpipe.</Say>
+          </Step>
+          <Step>
+            <Say color={C.soft}>The muscles of the throat hold that path open.</Say>
+          </Step>
+        </Steps>
+      </div>
+    </div>
+  </Frame>
+);
+
+const AirwayBlocked: Page = () => (
+  <Frame part={1} title="In apnea the tongue and soft palate fall back and block it" src="Illustration reused from the team's earlier slides; original source to be credited">
+    <div style={{ display: 'flex', gap: 70, alignItems: 'center' }}>
+      <img src={airBlocked} alt="" style={{ width: 943, height: 690, display: 'block', flexShrink: 0 }} />
+      <div>
+        <Steps>
+          <Step>
+            <Say color="var(--osd-accent)">The chest keeps pulling, and no air gets through.</Say>
+          </Step>
+          <Step>
+            <Say>Oxygen falls until the brain wakes for a moment and the throat opens.</Say>
+          </Step>
+          <Step>
+            <Say color={C.soft}>Then sleep returns, and so does the blockage. Most people remember none of it.</Say>
+          </Step>
+        </Steps>
+      </div>
+    </div>
+  </Frame>
+);
+
+// The labelled patient photo with everything dimmed except the sensors being talked about.
+// Boxes are [x, y, w, h] in the photo's own 1500 x 1500 pixels.
+const Spot = ({ boxes, size = 700 }: { boxes: number[][]; size?: number }) => (
+  <div style={{ position: 'relative', width: size, height: size, flexShrink: 0, borderRadius: 'var(--osd-radius)', overflow: 'hidden' }}>
+    <img src={psgPatient} alt="" style={{ width: size, height: size, display: 'block' }} />
+    <svg viewBox="0 0 1500 1500" width={size} height={size} style={{ position: 'absolute', inset: 0 }}>
+      <defs>
+        <mask id={`spot-${boxes[0].join('-')}`}>
+          <rect width="1500" height="1500" fill="white" />
+          {boxes.map((b) => (
+            <rect key={b.join()} x={b[0]} y={b[1]} width={b[2]} height={b[3]} rx="18" fill="black" />
+          ))}
+        </mask>
+      </defs>
+      <rect width="1500" height="1500" fill={C.night} opacity="0.72" mask={`url(#spot-${boxes[0].join('-')})`} />
+    </svg>
+  </div>
+);
+
+const SensHead: Page = () => (
+  <Frame part={1} title="On the head, the sensors ask: is this person asleep?"
+    line="The hours of sleep in the final count come from these."
+    src="Photo: AIIMS New Delhi, from the paper. Sensor list: paper, Section 2.">
+    <div style={{ display: 'flex', gap: 80, alignItems: 'center' }}>
+      <Spot boxes={[[395, 15, 390, 420], [10, 165, 332, 62], [10, 306, 332, 62], [1058, 306, 370, 62]]} />
+      <div style={{ width: 900 }}>
+        <Steps>
+          <Step>
+            <SigRow color={C.psg} name="Brain waves (EEG)" what="Awake or asleep, how deep, and every brief arousal." sensor="Electrodes on the scalp" />
+          </Step>
+          <Step>
+            <SigRow color={C.psg} name="Eye movement (EOG)" what="The eyes dart about in dreaming sleep." sensor="Electrodes beside the eyes" />
+          </Step>
+          <Step>
+            <SigRow color={C.psg} name="Muscle tone (EMG)" what="The muscles go slack in dreaming sleep." sensor="Electrode on the chin" />
+          </Step>
+        </Steps>
+        <div style={{ borderTop: `1px solid ${C.rule}` }} />
+      </div>
+    </div>
+  </Frame>
+);
+
+const SensBreath: Page = () => (
+  <Frame part={1} title="At the nose and around the body: is air moving?"
+    line="Air at the nose and effort at the chest. Remember these two."
+    src="Photo: AIIMS New Delhi, from the paper. Sensor list: paper, Section 2.">
+    <div style={{ display: 'flex', gap: 80, alignItems: 'center' }}>
+      <Spot boxes={[[600, 262, 170, 100], [1000, 70, 462, 62], [1000, 180, 462, 62], [440, 545, 440, 520], [1066, 514, 370, 112], [1131, 766, 369, 112]]} />
+      <div style={{ width: 900 }}>
+        <Steps>
+          <Step>
+            <SigRow color={C.nasal} name="Airflow at the nose" what="A thermistor feels the warmth of each breath out. A cannula feels its pressure." sensor="Both sit under the nostrils" />
+          </Step>
+          <Step>
+            <SigRow color={C.chest} name="Effort of the chest and belly" what="Each attempt to breathe stretches a belt, even when no air gets in." sensor="Two elastic belts, one on the chest and one on the abdomen" />
+          </Step>
+        </Steps>
+        <div style={{ borderTop: `1px solid ${C.rule}` }} />
+      </div>
+    </div>
+  </Frame>
+);
+
+const SensBlood: Page = () => (
+  <Frame part={1} title="On the finger: did the oxygen in the blood fall?"
+    line="About ten sensors, one long night, one technician watching. That is the test we are up against."
+    src="Photo: AIIMS New Delhi, from the paper. The system (SOMNO HD) also records ECG.">
+    <div style={{ display: 'flex', gap: 80, alignItems: 'center' }}>
+      <Spot boxes={[[600, 1150, 330, 280], [1090, 1140, 372, 112], [590, 640, 230, 180], [10, 950, 394, 112]]} />
+      <div style={{ width: 900 }}>
+        <Steps>
+          <Step>
+            <SigRow color={C.spo2} name="Blood oxygen (SpO2)" what="It dips some seconds after a missed breath." sensor="A light shining through the fingertip" />
+          </Step>
+          <Step>
+            <SigRow color={C.psg} name="Heart" what="Pulse from the same clip, and the heart's rhythm (ECG)." sensor="Finger clip and chest electrodes" />
+          </Step>
+          <Step>
+            <SigRow color={C.psg} name="The box on the chest" what="It gathers every wire and sends the signals to the technician's screen." sensor="Worn all night" />
+          </Step>
+        </Steps>
+        <div style={{ borderTop: `1px solid ${C.rule}` }} />
+      </div>
+    </div>
+  </Frame>
 );
 
 const ThreeSignals: Page = () => (
@@ -1998,12 +2132,17 @@ const deck: [Page, string][] = [
   [Cover, 'The picture is moving: it is the real clip. Name the team: Ayush and Parv did most of the work, AIIMS ran the sleep lab, Mayank and Saksham are at CMU, and Rishiraj is now at Cambridge.'],
   [C1, ''],
   [HoldBreath, 'Do it with them. The numbers light up one a second. Breathe out loudly at ten, then click for the line underneath. 29 is the mean index in our cohort (29.4).'],
+  [AirwayOpen, 'Let the picture play. The arrows are air going in. Say: this is all of us right now. Next page is the same view, so keep your eyes on the tongue.'],
+  [AirwayBlocked, 'Same view, and the tongue has dropped back. The red arrow is the tongue falling, the blue arrows are air bouncing back. One click per sentence. This cycle is what repeats 29 times an hour in our patients.'],
   [WhatIs, 'One click per word. The first two are the AASM definitions. The third is the plain description of an obstructive event: effort continues, air does not move. There is also central apnea, where the brain stops sending the signal, and it is rare in our data.'],
   [HowOften, 'One click per number. Median index is 22, range 0.3 to 113. I can add in words that the sleeper half wakes, gasps and remembers nothing, but that is general clinical description, not our finding.'],
   [WhyCare, 'Keep to "linked to". That is the wording in our introduction and I should not claim more.'],
   [Burden, 'Benjafield 2019, adults aged 30 to 69. 425 of 936 is 45%.'],
   [Undiagnosed, 'Pause on the number. Then: why? Next slide.'],
-  [PSGPage, 'Point out the cannula and thermistor under the nose, the two belts and the finger probe. Those are the three signals coming up. Faces are blurred as in the paper.'],
+  [PSGPage, 'Just let them look. The next three pages go through the sensors one group at a time. Faces are blurred as in the paper.'],
+  [SensHead, 'Same photo, three pages, top to bottom. One click per sensor. These tell the doctor sleep from wake and the sleep stage. Arousals come back later when we talk about hypopneas.'],
+  [SensBreath, 'These two are the heart of apnea scoring. Thermistor and cannula both sit under the nose. The belts measure effort, which is how we later tell obstructive from central.'],
+  [SensBlood, 'Oxygen lags the breath by some seconds. ECG is recorded by the system used at AIIMS (SOMNO HD) though it is not labelled in the photo. End on the line: this is what we want to replace with a camera.'],
   [India, 'Both numbers are as cited in our paper. 400,000 is just the division.'],
   [Opening, 'This is the turn in the talk. Say nothing for five seconds. Then point at the dark band on the chest (the recorder) and the loop under the nose (the cannula tube).'],
   [Ask, 'Ask the room. Most will say yes, because the chest moves. Hold that thought for the obstructive apnea slide.'],
